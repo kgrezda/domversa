@@ -10,6 +10,8 @@ const H = 3.1; // lartësia e një kati, në metra
 const START = { center: ll(1000, 300), zoom: 12.6, pitch: 0, bearing: 0 };
 const fc = (features) => ({ type: 'FeatureCollection', features });
 const LAK = { type: 'Polygon', coordinates: [LAKRISHTE_RING] };
+// Çelësi i Google Maps Embed API (në Vercel: NEXT_PUBLIC_GOOGLE_MAPS_KEY). Pa çelës, Street View hapet në skedë të re.
+const GMAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
 
 export default function DemoMap() {
   const rootRef = useRef(null);
@@ -234,10 +236,24 @@ export default function DemoMap() {
         const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}`;
         if (svPopup) svPopup.remove();
         const el = document.createElement('div'); el.className = 'sv';
-        el.innerHTML = `${name ? `<p class="sv-n">${name}</p>` : ''}<a class="primary sv-a" href="${url}" target="_blank" rel="noopener noreferrer">Shiko Street View</a>`;
+        el.innerHTML = `${name ? `<p class="sv-n">${name}</p>` : ''}` + (GMAPS_KEY
+          ? '<button class="primary sv-a" type="button">Shiko Street View</button>'
+          : `<a class="primary sv-a" href="${url}" target="_blank" rel="noopener noreferrer">Shiko Street View</a>`);
+        if (GMAPS_KEY) el.querySelector('button').onclick = () => { svPopup.remove(); openSV(lat, lng, name); };
         svPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 10 }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
         return true;
       };
+      // Street View brenda DOMVERSA-s: harta mbetet poshtë e paprekur, butoni "Kthehu" e mbyll.
+      const openSV = (lat, lng, name) => {
+        const ov = $('.dv-sv');
+        ov.querySelector('.sv-title').textContent = name ? `Street View · ${name}` : 'Street View';
+        ov.querySelector('iframe').src = `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(GMAPS_KEY)}&location=${lat.toFixed(6)},${lng.toFixed(6)}&fov=90&language=sq`;
+        ov.classList.add('open'); ov.querySelector('.sv-back').focus();
+      };
+      const closeSV = () => { const ov = $('.dv-sv'); ov.classList.remove('open'); ov.querySelector('iframe').src = 'about:blank'; };
+      $('.dv-sv .sv-back').onclick = closeSV;
+      const onKey = (ev) => { if (ev.key === 'Escape') closeSV(); };
+      window.addEventListener('keydown', onKey);
       map.on('click', (e) => {
         const fs = pickAt(e.point);
         const f = fs[0], lid = f && f.layer.id;
@@ -281,7 +297,7 @@ export default function DemoMap() {
       filterLabel();
       const onDocClick = (ev) => { if (!ev.target.closest('.dv-citymenu, .dv-filtermenu')) closeMenus(); };
       document.addEventListener('click', onDocClick);
-      cleanup = () => document.removeEventListener('click', onDocClick);
+      cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); };
       $('.dv-enter').onclick = enter;
       $('.dv-back').onclick = leave;
       $('.dv-zin').onclick = () => map.zoomIn();
@@ -327,6 +343,14 @@ export default function DemoMap() {
       </div>
       <p className="note">Harta dhe ndërtesat: OpenStreetMap. Kufiri i Lakrishtes është i vizatuar saktë; zonat e tjera janë ende të përafërta. Çmimet e banesave janë shembull.</p>
       <aside className="box dv-panel" aria-live="polite" />
+      <div className="dv-sv" role="dialog" aria-label="Street View">
+        <div className="sv-bar">
+          <button className="primary sv-back" type="button">← Kthehu te harta</button>
+          <span className="sv-title">Street View</span>
+          <b className="sv-brand">DOMVERSA</b>
+        </div>
+        <iframe title="Google Street View" src="about:blank" allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+      </div>
       <div className="box dv-tip" />
       <div className="box dv-toast" role="status" />
       <div className="dv-fail"><p>Harta 3D nuk u hap në këtë shfletues (duhet WebGL). Provo në Chrome, Safari ose Firefox të përditësuar.</p></div>

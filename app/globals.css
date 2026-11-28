@@ -95,3 +95,10 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .sv-a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;text-decoration:none}
 .maplibregl-popup-content{border-radius:12px;padding:12px 14px;font-family:inherit}
 .maplibregl-popup-close-button{min-height:0;width:28px;height:28px;font-size:18px;border:0;background:transparent}
+.dv-sv{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;background:var(--card)}
+.dv-sv.open{display:flex}
+.sv-bar{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.sv-title{flex:1;font-size:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-brand{color:var(--brand);font-weight:600;letter-spacing:.02em}
+.dv-sv iframe{flex:1;width:100%;border:0}
+@media(max-width:600px){.sv-brand{display:none}.sv-back{font-size:14px;padding:0 10px}}
