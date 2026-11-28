@@ -21,6 +21,9 @@ export default function DemoMap() {
     const root = rootRef.current;
     const $ = (s) => root.querySelector(s);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Nëse shfletuesi e rikthen faqen nga memoria (shigjeta ←), harta është ende aty ku ishte.
+    const onShow = (ev) => { if (ev.persisted) { try { sessionStorage.removeItem('dv-return'); } catch (e) { /* */ } } };
+    window.addEventListener('pageshow', onShow);
 
     const shown = new Set(['sale', 'rent', 'new', 'none']);
     let selFloor = -1, selected = false, k = 1, entered = false, touched = false;
@@ -206,10 +209,18 @@ export default function DemoMap() {
           el.onclick = (ev) => { ev.stopPropagation(); z.on ? enter() : toast(`${z.n}: zona hapet së shpejti.`); };
           new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(ll(z.x, z.y)).addTo(map);
         });
-        const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = 'Objekti pilot · 4 banesa';
-        pin.onclick = (ev) => { ev.stopPropagation(); openPanel(); };
-        new maplibregl.Marker({ element: pin, anchor: 'bottom', offset: [0, -40] }).setLngLat(PILOT_LNGLAT).addTo(map);
-        enterTimer = setTimeout(() => { if (!entered && !touched) enter(); }, 2600);
+        // Etiketa e objektit pilot është hequr përkohësisht, derisa objekti të vendoset nga modeli 3D.
+        // Kthimi nga Street View: harta rihapet aty ku ishte klienti.
+        let back = null;
+        try { back = JSON.parse(sessionStorage.getItem('dv-return') || 'null'); sessionStorage.removeItem('dv-return'); } catch (e) { back = null; }
+        if (back && Date.now() - back.t < 3 * 3600 * 1000) {
+          touched = true;
+          if (back.e) { entered = true; root.classList.add('entered'); setCity(CITIES[0], 'Lakrishte'); }
+          map.jumpTo({ center: back.c, zoom: back.z, pitch: back.p, bearing: back.b });
+          toast('Mirë se u ktheve në DOMVERSA.');
+        } else {
+          enterTimer = setTimeout(() => { if (!entered && !touched) enter(); }, 2600);
+        }
       });
 
       // Nëse përdoruesi afrohet vetë, objekti pilot vendoset sapo të ngarkohen ndërtesat.
@@ -238,7 +249,10 @@ export default function DemoMap() {
         const el = document.createElement('div'); el.className = 'sv';
         el.innerHTML = `${name ? `<p class="sv-n">${name}</p>` : ''}` + (GMAPS_KEY
           ? '<button class="primary sv-a" type="button">Shiko Street View</button>'
-          : `<a class="primary sv-a" href="${url}" target="_blank" rel="noopener noreferrer">Shiko Street View</a>`);
+          : `<a class="primary sv-a" href="${url}" rel="noopener noreferrer">Shiko Street View</a><p class="sv-h">Për t'u kthyer në DOMVERSA, përdor shigjetën ← të shfletuesit ose telefonit.</p>`);
+        if (!GMAPS_KEY) el.querySelector('a').onclick = () => {
+          try { sessionStorage.setItem('dv-return', JSON.stringify({ c: map.getCenter().toArray(), z: map.getZoom(), p: map.getPitch(), b: map.getBearing(), e: entered, t: Date.now() })); } catch (err) { /* pa ruajtje */ }
+        };
         if (GMAPS_KEY) el.querySelector('button').onclick = () => { svPopup.remove(); openSV(lat, lng, name); };
         svPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 10 }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
         return true;
@@ -306,7 +320,7 @@ export default function DemoMap() {
     })();
 
     return () => {
-      cancelled = true; cancelAnimationFrame(anim); clearTimeout(enterTimer); cleanup();
+      cancelled = true; cancelAnimationFrame(anim); clearTimeout(enterTimer); cleanup(); window.removeEventListener('pageshow', onShow);
       if (map) map.remove();
     };
   }, []);
