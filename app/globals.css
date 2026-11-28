@@ -109,3 +109,29 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .ortho-credit{display:none}
 .ortho-on .ortho-credit{display:inline}
 .menu [hidden]{display:none}
+
+/* Insolimi (dielli) */
+.dv-sunbtn{display:none;align-items:center;justify-content:center}
+.entered .dv-sunbtn{display:inline-flex}
+.dv-sunbtn[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:#10131a}
+.dv-sun{position:absolute;left:12px;bottom:100px;width:min(340px,calc(100% - 76px));padding:12px 14px 14px;z-index:3;display:none}
+.dv-sun.open{display:block}
+.sun-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}
+.sun-h b{font-size:16px;font-weight:600}
+.sun-h span{color:var(--mute);font-size:13px}
+.sun-seasons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sun-seasons button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 2px;line-height:1.2;font-size:14px;min-height:48px}
+.sun-seasons small{color:var(--mute);font-size:11px}
+.sun-seasons [aria-checked=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.sun-arc{display:block;width:100%;height:auto;margin:8px 0 2px}
+.sun-arc .hz{stroke:var(--line);stroke-width:2}
+.sun-arc .path{fill:none;stroke:var(--mute);stroke-width:2;stroke-dasharray:4 4}
+.sun-arc text{fill:var(--mute);font-size:11px}
+.sun-arc .ray{stroke:var(--hl);stroke-width:1.5;opacity:.7}
+.sun-arc .sundot{fill:var(--hl);stroke:#10131a;stroke-width:1.5}
+.sun-row{display:flex;align-items:center;gap:10px}
+.sun-play{width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sun-range{flex:1;min-width:0;height:44px;accent-color:var(--brand)}
+.sun-time{min-width:3.4em;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.sun-info{margin:6px 0 0;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.dv-sun{left:8px;bottom:96px}}

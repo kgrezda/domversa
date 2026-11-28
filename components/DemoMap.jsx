@@ -5,6 +5,7 @@ import { LAKRISHTE_RING } from '@/lib/lakrishte';
 import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zonesGeoJSON, containsPoint } from '@/lib/demoData';
 import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
 import { createModelLayer, MODEL_PLACE, MODEL_SIZE } from '@/lib/modelLayer';
+import { SEASONS, currentSeason, sunAt, dayRange, hhmm, fromWhere } from '@/lib/sun';
 
 // Vendi real i kullës në hartë (qendra) dhe kontura e planit të saj. Përdoren për kunjën, kamerën
 // dhe për të mos vizatuar kutinë e OSM nën model.
@@ -121,6 +122,7 @@ export default function DemoMap() {
             if (cancelled) return;
             map.addLayer(api.layer);
             modelApi = api; modelState = 'ready'; pilot.found = true; pilot.placed = true;
+            if (sunOn) sunUpdate();
           } catch (e) {
             console.warn('Modeli 3D nuk u ngarkua:', e); modelState = 'failed';
             if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); }
@@ -175,7 +177,7 @@ export default function DemoMap() {
         map.once('moveend', () => map.once('idle', () => { collectLak(); if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); } grow(); }));
       };
       const leave = () => {
-        entered = false; closePanel(); root.classList.remove('entered', 'away'); setCity(CITIES[0]);
+        entered = false; closePanel(); setSunMode(false); root.classList.remove('entered', 'away'); setCity(CITIES[0]);
         map.flyTo({ ...START, duration: reduce ? 0 : 2600 });
       };
 
@@ -389,6 +391,75 @@ export default function DemoMap() {
       cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); try { maplibregl.removeProtocol(ORTHO_PROTOCOL); } catch (e) { /* */ } };
       $('.dv-enter').onclick = enter;
       $('.dv-back').onclick = leave;
+      // ---------- Insolimi: dielli real gjatë ditës, katër stinët dhe hijet e kullës ----------
+      const sunBtn = $('.dv-sunbtn'), sunBox = $('.dv-sun');
+      const SLAT = PILOT_LNGLAT[1], SLNG = PILOT_LNGLAT[0];
+      const sunSeasons = sunBox.querySelector('.sun-seasons'), sunRangeEl = sunBox.querySelector('.sun-range'), sunTime = sunBox.querySelector('.sun-time'),
+        sunInfo = sunBox.querySelector('.sun-info'), sunArc = sunBox.querySelector('.sun-arc'), sunPlayBtn = sunBox.querySelector('.sun-play');
+      const PLAY_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>';
+      const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4.5h4v15H7zM13 4.5h4v15h-4z" fill="currentColor"/></svg>';
+      let sunOn = false, sunPlay = false, sunRaf = 0, sunT0 = 0, sunMin = 0, baseLight = null;
+      let season = currentSeason(), sunRange = dayRange(season, SLAT, SLNG), sunDot = null, sunRay = null;
+      const AX = (az) => 24 + ((Math.max(40, Math.min(320, az)) - 40) / 280) * 252; // lindja majtas, jugu në mes, perëndimi djathtas
+      const AY = (alt) => 96 - (Math.max(0, alt) / 75) * 80;
+      const drawArc = () => {
+        const pts = [];
+        for (let m = sunRange.rise; m < sunRange.set; m += 10) { const p = sunAt(season, m, SLAT, SLNG); pts.push(AX(p.az).toFixed(1) + ',' + AY(p.alt).toFixed(1)); }
+        const e = sunAt(season, sunRange.set, SLAT, SLNG); pts.push(AX(e.az).toFixed(1) + ',' + AY(e.alt).toFixed(1));
+        sunArc.innerHTML = '<line class="hz" x1="10" y1="96" x2="290" y2="96"/><path class="path" d="M' + pts.join(' L') + '"/>'
+          + [['Lindje', 90], ['Jug', 180], ['Perëndim', 270]].map(([t, a]) => `<text x="${AX(a).toFixed(1)}" y="112" text-anchor="middle">${t}</text>`).join('')
+          + '<line class="ray" x1="0" y1="96" x2="0" y2="96"/><circle class="sundot" cx="0" cy="96" r="8"/>';
+        sunRay = sunArc.querySelector('.ray'); sunDot = sunArc.querySelector('.sundot');
+      };
+      const sunUpdate = () => {
+        const p = sunAt(season, sunMin, SLAT, SLNG), x = AX(p.az).toFixed(1), y = AY(p.alt).toFixed(1);
+        sunTime.textContent = hhmm(sunMin);
+        sunRangeEl.value = sunMin;
+        if (sunDot) { sunDot.setAttribute('cx', x); sunDot.setAttribute('cy', y); sunRay.setAttribute('x1', x); sunRay.setAttribute('x2', x); sunRay.setAttribute('y1', y); }
+        sunInfo.textContent = `Lindja ${hhmm(sunRange.rise)} · Perëndimi ${hhmm(sunRange.set)} · Lartësia ${Math.round(Math.max(0, p.alt))}° · ${fromWhere(p.az)}`;
+        if (sunOn) {
+          const alt = Math.max(p.alt, 0.5);
+          if (modelApi) modelApi.setSun(p.az, alt);
+          // edhe ndërtesat e tjera në hartë marrin dritën nga i njëjti diell (anët e ndriçuara/të errëta)
+          map.setLight({ anchor: 'map', position: [1.5, p.az, 90 - alt], intensity: 0.2 + 0.4 * Math.min(1, Math.sin((alt * Math.PI) / 180) * 1.6), color: alt < 20 ? '#ffe2c2' : '#ffffff' });
+        }
+      };
+      const setSeason = (sn) => {
+        const frac = sunRange.set > sunRange.rise && sunMin ? (sunMin - sunRange.rise) / (sunRange.set - sunRange.rise) : 0.5;
+        season = sn; sunRange = dayRange(sn, SLAT, SLNG);
+        sunMin = Math.round((sunRange.rise + frac * (sunRange.set - sunRange.rise)) / 5) * 5;
+        sunRangeEl.min = sunRange.rise; sunRangeEl.max = sunRange.set; sunRangeEl.step = 5;
+        sunSeasons.querySelectorAll('[data-season]').forEach((b) => b.setAttribute('aria-checked', b.dataset.season === sn.id));
+        drawArc(); sunUpdate();
+      };
+      const sunStep = (t) => {
+        if (!sunPlay) return;
+        const dt = Math.min(100, t - sunT0); sunT0 = t;
+        sunMin += (dt * (sunRange.set - sunRange.rise)) / 14000; // një ditë e plotë në rreth 14 sekonda
+        if (sunMin > sunRange.set) sunMin = sunRange.rise;
+        sunUpdate();
+        sunRaf = requestAnimationFrame(sunStep);
+      };
+      const setPlay = (on) => {
+        sunPlay = on; cancelAnimationFrame(sunRaf);
+        sunPlayBtn.innerHTML = on ? PAUSE_SVG : PLAY_SVG;
+        sunPlayBtn.setAttribute('aria-label', on ? 'Ndalo lëvizjen e diellit' : 'Luaj lëvizjen e diellit gjatë ditës');
+        if (on) { sunT0 = performance.now(); sunRaf = requestAnimationFrame(sunStep); }
+      };
+      const setSunMode = (on) => {
+        sunOn = on;
+        sunBtn.setAttribute('aria-pressed', on);
+        sunBox.classList.toggle('open', on);
+        if (on) { if (!baseLight) baseLight = map.getLight(); closeMenus(); sunUpdate(); }
+        else { setPlay(false); if (modelApi) modelApi.setSun(null); if (baseLight) map.setLight(baseLight); }
+      };
+      sunSeasons.innerHTML = SEASONS.map((sn) => `<button type="button" role="radio" aria-checked="false" data-season="${sn.id}"><b>${sn.n}</b><small>${sn.d}</small></button>`).join('');
+      sunSeasons.onclick = (ev) => { const b = ev.target.closest('[data-season]'); if (b) setSeason(SEASONS.find((sn) => sn.id === b.dataset.season)); };
+      sunRangeEl.oninput = () => { setPlay(false); sunMin = +sunRangeEl.value; sunUpdate(); };
+      sunPlayBtn.onclick = () => setPlay(!sunPlay);
+      sunBtn.onclick = (ev) => { ev.stopPropagation(); setSunMode(!sunOn); };
+      setPlay(false); setSeason(season);
+
       $('.dv-zin').onclick = () => map.zoomIn();
       $('.dv-zout').onclick = () => map.zoomOut();
       $('.dv-north').onclick = () => map.easeTo({ bearing: entered ? -22 : 0, pitch: PITCH, duration: reduce ? 0 : 700 });    })();
@@ -417,6 +488,9 @@ export default function DemoMap() {
         <button className="primary dv-enter" type="button">Hyr në Lakrishte</button>
       </section>
       <div className="ctl">
+        <button className="box dv-sunbtn" type="button" aria-label="Insolimi: dielli dhe hijet gjatë ditës" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></svg>
+        </button>
         <button className="box dv-zin" type="button" aria-label="Zmadho">+</button>
         <button className="box dv-zout" type="button" aria-label="Zvogëlo">−</button>
         <button className="box dv-north" type="button" aria-label="Kthe drejtimin">⌂</button>
@@ -431,6 +505,17 @@ export default function DemoMap() {
       </div>
       <p className="note">Harta dhe ndërtesat: OpenStreetMap. Kufiri i Lakrishtes është i vizatuar saktë; zonat e tjera janë ende të përafërta. Çmimet e banesave janë shembull.<span className="ortho-credit"> Foto nga lart: {ORTHO_CREDIT}.</span></p>
       <aside className="box dv-panel" aria-live="polite" />
+      <aside className="box dv-sun" aria-label="Insolimi: dielli gjatë ditës">
+        <div className="sun-h"><b>Insolimi · dielli</b><span>Lakrishte</span></div>
+        <div className="sun-seasons" role="radiogroup" aria-label="Stina" />
+        <svg className="sun-arc" viewBox="0 0 300 120" role="img" aria-label="Rruga e diellit nga lindja në perëndim" />
+        <div className="sun-row">
+          <button className="sun-play" type="button" aria-label="Luaj lëvizjen e diellit gjatë ditës" />
+          <input className="sun-range" type="range" aria-label="Ora e ditës" />
+          <output className="sun-time" />
+        </div>
+        <p className="sun-info" />
+      </aside>
       <div className="dv-sv" role="dialog" aria-label="Street View">
         <div className="sv-bar">
           <button className="primary sv-back" type="button">← Kthehu te harta</button>
