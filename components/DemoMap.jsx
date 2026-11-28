@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { LAKRISHTE_RING } from '@/lib/lakrishte';
 import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zonesGeoJSON, containsPoint } from '@/lib/demoData';
 import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
+import { createModelLayer } from '@/lib/modelLayer';
 
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -30,7 +31,10 @@ export default function DemoMap() {
 
     const shown = new Set(['sale', 'rent', 'new', 'none']);
     let selFloor = -1, selected = false, k = 1, entered = false, touched = false, orthoOn = false, orthoReady = true, orthoWarned = false;
-    const pilot = { ...PILOT, fl: 7, placed: false, found: false };
+    // Modeli 3D i objektit pilot (nga 3ds Max). 'loading' -> 'ready' ose 'failed' (atëherë përdoret kutia nga OSM).
+    let modelApi = null, modelState = 'loading', modelStarted = false, loaded = false, lastPick = 0, lastHit = false;
+    const adjust = new URLSearchParams(window.location.search).has('rregullo'); // paneli për rregullimin e modelit
+    const pilot = { ...PILOT, fl: 0, placed: false, found: false };
 
     const pilotColor = () => ['case',
       ['all', ['==', selected, true], ['==', ['get', 'fl'], selFloor]], '#ffb000',
@@ -82,7 +86,7 @@ export default function DemoMap() {
 
       // Gjen ndërtesën e OpenStreetMap që përmban pikën e objektit pilot.
       const findPilot = () => {
-        if (!vec) return undefined;
+        if (!vec || modelState !== 'failed') return undefined; // kutia nga OSM përdoret vetëm nëse modeli 3D nuk ngarkohet
         const fs = map.querySourceFeatures(vec, { sourceLayer: 'building' });
         return fs.find((f) => f.geometry && containsPoint(f.geometry, PILOT_LNGLAT));
       };
@@ -95,6 +99,36 @@ export default function DemoMap() {
         const floors = Array.from({ length: pilot.fl }, (_, f) => ({ type: 'Feature', geometry, properties: { fl: f, base: f * H, top: f * H + H - 0.35, st: listed.has(f) ? 'sale' : 'empty' } }));
         map.getSource('pilot').setData(fc(floors));
         map.getSource('pilot-foot').setData(fc([{ type: 'Feature', geometry, properties: {} }]));
+      };
+
+      // Paneli i rregullimit (vetëm me ?rregullo=1): rrëshqitës për drejtimin, zhvendosjen dhe prerjen e modelit.
+      const setupAdjust = () => {
+        const el = $('.dv-adj'), p = modelApi.place;
+        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -80, 80, 0.5], ['n', 'Veri + / Jug − (m)', -80, 80, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001]];
+        el.innerHTML = '<b>Rregullo modelin</b>' + rows.map(([k, l, a, b, s]) => `<label><span>${l}: <output>${p[k]}</output></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${p[k]}"></label>`).join('')
+          + '<button type="button" class="primary dv-adj-copy">Kopjo vlerat</button><p class="dv-adj-v"></p>';
+        el.hidden = false;
+        const show = () => { el.querySelector('.dv-adj-v').textContent = `heading ${p.heading}, e ${p.e}, n ${p.n}, ground ${p.ground}, scale ${p.scale}`; };
+        el.querySelectorAll('input').forEach((inp) => { inp.oninput = () => { const v = +inp.value; modelApi.setPlacement({ [inp.dataset.k]: v }); inp.parentNode.querySelector('output').textContent = v; show(); }; });
+        el.querySelector('.dv-adj-copy').onclick = () => { try { navigator.clipboard.writeText(el.querySelector('.dv-adj-v').textContent); toast('Vlerat u kopjuan.'); } catch (e) { toast('Shkruaji vlerat me dorë.'); } };
+        show();
+      };
+      // Modeli 3D ngarkohet vetëm kur klienti hyn në zonë ose afrohet (jo me hapjen e faqes).
+      const ensureModel = () => {
+        if (modelStarted || !loaded) return;
+        modelStarted = true;
+        (async () => {
+          try {
+            const api = await createModelLayer(map, maplibregl, PILOT_LNGLAT);
+            if (cancelled) return;
+            map.addLayer(api.layer);
+            modelApi = api; modelState = 'ready'; pilot.found = true; pilot.placed = true;
+            if (adjust) setupAdjust();
+          } catch (e) {
+            console.warn('Modeli 3D nuk u ngarkua:', e); modelState = 'failed';
+            if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); }
+          }
+        })();
       };
 
       // Vetëm ndërtesat brenda Lakrishtes ngrihen në 3D; jashtë saj harta mbetet e sheshtë (më e qartë dhe më e lehtë).
@@ -137,7 +171,7 @@ export default function DemoMap() {
       };
       const closePanel = () => { $('.dv-panel').classList.remove('open'); selected = false; selFloor = -1; paint(); };
       const enter = () => {
-        if (entered) return; entered = true;
+        if (entered) return; entered = true; ensureModel();
         root.classList.add('entered'); root.classList.remove('away'); setCity(CITIES[0], 'Lakrishte');
         setK(0);
         map.flyTo({ center: PILOT_LNGLAT, zoom: 16.4, pitch: PITCH, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
@@ -152,7 +186,7 @@ export default function DemoMap() {
         selected = true; selFloor = u.fl; paint();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
         $('.dv-det').innerHTML = `<p class="big">${eur(u.p)}</p>
-          <dl><dt>Kati</dt><dd>${u.fl} nga ${pilot.fl}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>
+          <dl><dt>Kati</dt><dd>${u.fl}${pilot.fl ? ' nga ' + pilot.fl : ''}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>
           <div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div><p class="msg"></p>`;
         $('.dv-det [data-a=tour]').onclick = () => { $('.dv-det .msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
         $('.dv-det [data-a=contact]').onclick = () => { $('.dv-det .msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
@@ -163,7 +197,7 @@ export default function DemoMap() {
         const us = [...pilot.units].sort((a, c) => c.fl - a.fl);
         const p = $('.dv-panel');
         p.innerHTML = `<button class="close" type="button" aria-label="Mbyll">✕</button>
-          <p class="kick">Lakrishte${pilot.found ? ` · ${pilot.fl} kate` : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
+          <p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
           <span class="stat" style="background:${COL.sale}">${LBL.sale} · ${us.length} banesa</span>
           <p class="kick">Zgjidh banesën: kati i saj ndriçohet në objekt.</p>
           <div class="units">${us.map((u, i) => `<button class="unit" type="button" data-i="${i}"><span>Kati ${u.fl}</span><span>${u.r} · ${u.m} m²</span><span class="p">${eur(u.p)}</span></button>`).join('')}</div>
@@ -220,7 +254,11 @@ export default function DemoMap() {
           el.onclick = (ev) => { ev.stopPropagation(); z.on ? enter() : toast(`${z.n}: zona hapet së shpejti.`); };
           new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(ll(z.x, z.y)).addTo(map);
         });
-        // Etiketa e objektit pilot është hequr përkohësisht, derisa objekti të vendoset nga modeli 3D.
+        // Etiketa e objektit pilot (shfaqet kur klienti afrohet).
+        const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = 'Objekti pilot · 4 banesa';
+        pin.onclick = (ev) => { ev.stopPropagation(); openPanel(); };
+        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat(PILOT_LNGLAT).addTo(map);
+        loaded = true;
         // Kthimi nga Street View: harta rihapet aty ku ishte klienti.
         let back = null;
         try { back = JSON.parse(sessionStorage.getItem('dv-return') || 'null'); sessionStorage.removeItem('dv-return'); } catch (e) { back = null; }
@@ -237,6 +275,7 @@ export default function DemoMap() {
       // Nëse përdoruesi afrohet vetë, objekti pilot vendoset sapo të ngarkohen ndërtesat.
       map.on('idle', () => {
         collectLak();
+        if (map.getZoom() >= 14.5) ensureModel();
         if (pilot.placed || map.getZoom() < 14.5) return;
         const hit = findPilot();
         if (hit) placePilot(hit);
@@ -287,6 +326,7 @@ export default function DemoMap() {
       const onKey = (ev) => { if (ev.key === 'Escape') closeSV(); };
       window.addEventListener('keydown', onKey);
       map.on('click', (e) => {
+        if (modelApi && modelApi.pick(e.point)) { openPanel(); return; } // klikim mbi modelin 3D të objektit pilot
         const fs = pickAt(e.point);
         const f = fs[0], lid = f && f.layer.id;
         if (lid === 'pilot-floors') { openPanel(); return; }
@@ -298,9 +338,11 @@ export default function DemoMap() {
       });
       map.on('mousemove', (e) => {
         const fs = pickAt(e.point), tip = $('.dv-tip');
+        // Mbi modelin 3D (kontrollohet më së shumti një herë në 70 ms, se është punë e rëndë).
+        if (modelApi) { const t = performance.now(); if (t - lastPick > 70) { lastPick = t; lastHit = modelApi.pick(e.point); } } else lastHit = false;
         // Kursori bëhet "dorë" mbi rrugë vetëm kur je afër (aty ofrohet Street View).
-        map.getCanvas().style.cursor = fs.length || roadAt(e.point) ? 'pointer' : '';
-        if (!fs[0] || fs[0].layer.id !== 'pilot-floors') { tip.style.display = 'none'; return; }
+        map.getCanvas().style.cursor = lastHit || fs.length || roadAt(e.point) ? 'pointer' : '';
+        if (!lastHit && (!fs[0] || fs[0].layer.id !== 'pilot-floors')) { tip.style.display = 'none'; return; }
         tip.textContent = `${pilot.name} · ${pilot.units.length} banesa në shitje`;
         tip.style.display = 'block'; tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 14 + 'px';
       });
@@ -400,6 +442,7 @@ export default function DemoMap() {
         </div>
         <iframe title="Google Street View" src="about:blank" allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
+      <aside className="box dv-adj" hidden />
       <div className="box dv-tip" />
       <div className="box dv-toast" role="status" />
       <div className="dv-fail"><p>Harta 3D nuk u hap në këtë shfletues (duhet WebGL). Provo në Chrome, Safari ose Firefox të përditësuar.</p></div>
