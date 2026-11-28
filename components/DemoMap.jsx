@@ -9,6 +9,7 @@ const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const H = 3.1; // lartësia e një kati, në metra
 const PITCH = 45; // këndi i kyçur i pamjes (aksonometri); klienti mund ta rrotullojë hartën, por jo ta ngrejë/ulë
+const SV_ZOOM = 16; // Street View ofrohet vetëm kur klienti është afër rrugës (zmadhim ≥ 16); nga larg nuk del asgjë
 const START = { center: ll(1000, 300), zoom: 12.6, pitch: PITCH, bearing: 0 };
 const fc = (features) => ({ type: 'FeatureCollection', features });
 const LAK = { type: 'Polygon', coordinates: [LAKRISHTE_RING] };
@@ -246,11 +247,18 @@ export default function DemoMap() {
       map.on('zoom', () => root.classList.toggle('near', map.getZoom() > 14.3));
       const pickAt = (pt) => map.queryRenderedFeatures(pt, { layers: ['pilot-floors', 'bld-3d', 'zones-fill'] });
       // Rrugët e hartës bazë (OpenMapTiles: shtresa 'transportation')
-      const roadLayers = () => map.getStyle().layers.filter((l) => l['source-layer'] === 'transportation' && l.type === 'line').map((l) => l.id);
+      let roadIds = null;
+      const roadLayers = () => roadIds || (roadIds = map.getStyle().layers.filter((l) => l['source-layer'] === 'transportation' && l.type === 'line').map((l) => l.id));
+      const roadAt = (pt) => {
+        if (map.getZoom() < SV_ZOOM) return undefined;
+        const pad = 8;
+        return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: roadLayers() })[0];
+      };
       let svPopup = null;
+      // Nëse klienti largohet nga rruga, kartela e Street View mbyllet vetë.
+      map.on('zoom', () => { if (svPopup && map.getZoom() < SV_ZOOM) { svPopup.remove(); svPopup = null; } });
       const streetView = (e) => {
-        const pad = 8, bbox = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
-        const road = map.queryRenderedFeatures(bbox, { layers: roadLayers() })[0];
+        const road = roadAt(e.point);
         if (!road) return false;
         const { lng, lat } = e.lngLat;
         const name = road.properties && (road.properties['name:latin'] || road.properties.name);
@@ -283,14 +291,15 @@ export default function DemoMap() {
         const f = fs[0], lid = f && f.layer.id;
         if (lid === 'pilot-floors') { openPanel(); return; }
         if (lid === 'bld-3d') { closePanel(); toast('Ky objekt nuk ka ende banesa në listim.'); return; }
-        if (map.getZoom() >= 14 && streetView(e)) return;
+        if (streetView(e)) return;
         if (!f) { closePanel(); return; }
         if (f.properties.n === 'Lakrishte') { if (entered) closePanel(); else enter(); }
         else toast(`${f.properties.n}: zona hapet së shpejti.`);
       });
       map.on('mousemove', (e) => {
         const fs = pickAt(e.point), tip = $('.dv-tip');
-        map.getCanvas().style.cursor = fs.length ? 'pointer' : '';
+        // Kursori bëhet "dorë" mbi rrugë vetëm kur je afër (aty ofrohet Street View).
+        map.getCanvas().style.cursor = fs.length || roadAt(e.point) ? 'pointer' : '';
         if (!fs[0] || fs[0].layer.id !== 'pilot-floors') { tip.style.display = 'none'; return; }
         tip.textContent = `${pilot.name} · ${pilot.units.length} banesa në shitje`;
         tip.style.display = 'block'; tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 14 + 'px';
