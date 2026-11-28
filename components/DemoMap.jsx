@@ -115,11 +115,11 @@ export default function DemoMap() {
       // Paneli i rregullimit (vetëm me ?rregullo=1): rrëshqitës për drejtimin, zhvendosjen dhe prerjen e modelit.
       const setupAdjust = () => {
         const el = $('.dv-adj'), p = modelApi.place;
-        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -150, 150, 0.5], ['n', 'Veri + / Jug − (m)', -150, 150, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001]];
+        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -150, 150, 0.5], ['n', 'Veri + / Jug − (m)', -150, 150, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001], ['sunAz', 'Dielli: nga ku vjen (° busull)', 0, 360, 1], ['sunAlt', 'Dielli: lartësia (°)', 10, 80, 1]];
         el.innerHTML = '<b>Rregullo modelin</b>' + rows.map(([k, l, a, b, s]) => `<label><span>${l}: <output>${p[k]}</output></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${p[k]}"></label>`).join('')
           + '<button type="button" class="primary dv-adj-copy">Kopjo vlerat</button><p class="dv-adj-v"></p>';
         el.hidden = false;
-        const show = () => { el.querySelector('.dv-adj-v').textContent = `heading ${p.heading}, e ${p.e}, n ${p.n}, ground ${p.ground}, scale ${p.scale}`; };
+        const show = () => { el.querySelector('.dv-adj-v').textContent = `heading ${p.heading}, e ${p.e}, n ${p.n}, ground ${p.ground}, scale ${p.scale}, sunAz ${p.sunAz}, sunAlt ${p.sunAlt}`; };
         el.querySelectorAll('input').forEach((inp) => { inp.oninput = () => { const v = +inp.value; modelApi.setPlacement({ [inp.dataset.k]: v }); inp.parentNode.querySelector('output').textContent = v; show(); }; });
         el.querySelector('.dv-adj-copy').onclick = () => { try { navigator.clipboard.writeText(el.querySelector('.dv-adj-v').textContent); toast('Vlerat u kopjuan.'); } catch (e) { toast('Shkruaji vlerat me dorë.'); } };
         show();
