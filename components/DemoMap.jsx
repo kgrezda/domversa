@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { LAKRISHTE_RING } from '@/lib/lakrishte';
 import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zonesGeoJSON, containsPoint } from '@/lib/demoData';
 
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
@@ -8,6 +9,7 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const H = 3.1; // lartësia e një kati, në metra
 const START = { center: ll(1000, 300), zoom: 12.6, pitch: 0, bearing: 0 };
 const fc = (features) => ({ type: 'FeatureCollection', features });
+const LAK = { type: 'Polygon', coordinates: [LAKRISHTE_RING] };
 
 export default function DemoMap() {
   const rootRef = useRef(null);
@@ -83,7 +85,23 @@ export default function DemoMap() {
         const floors = Array.from({ length: pilot.fl }, (_, f) => ({ type: 'Feature', geometry, properties: { fl: f, base: f * H, top: f * H + H - 0.35, st: listed.has(f) ? 'sale' : 'empty' } }));
         map.getSource('pilot').setData(fc(floors));
         map.getSource('pilot-foot').setData(fc([{ type: 'Feature', geometry, properties: {} }]));
-        if (hit && hit.id != null) map.setFilter('bld-3d', ['all', ['!=', ['get', 'hide_3d'], true], ['!=', ['id'], hit.id]]);
+      };
+
+      // Vetëm ndërtesat brenda Lakrishtes ngrihen në 3D; jashtë saj harta mbetet e sheshtë (më e qartë dhe më e lehtë).
+      const lakB = new Map();
+      const collectLak = () => {
+        if (!vec || map.getZoom() < 13.5) return;
+        const before = lakB.size;
+        map.querySourceFeatures(vec, { sourceLayer: 'building' }).forEach((f) => {
+          const g = f.geometry; if (!g || (f.properties && f.properties.hide_3d)) return;
+          const r = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null;
+          if (!r || !r.length) return;
+          let cx = 0, cy = 0; r.forEach((pt) => { cx += pt[0]; cy += pt[1]; }); cx /= r.length; cy /= r.length;
+          if (!containsPoint(LAK, [cx, cy]) || containsPoint(g, PILOT_LNGLAT)) return;
+          const key = (f.id != null ? f.id : '') + ':' + r.length + ':' + r[0][0].toFixed(6) + ',' + r[0][1].toFixed(6);
+          if (!lakB.has(key)) lakB.set(key, { type: 'Feature', geometry: g, properties: { render_height: f.properties.render_height, render_min_height: f.properties.render_min_height } });
+        });
+        if (lakB.size !== before) map.getSource('lak-bld').setData(fc([...lakB.values()]));
       };
 
       const wide = () => window.innerWidth > 600;
@@ -113,7 +131,7 @@ export default function DemoMap() {
         root.classList.add('entered'); root.classList.remove('away'); setCity(CITIES[0], 'Lakrishte');
         setK(0);
         map.flyTo({ center: PILOT_LNGLAT, zoom: 16.4, pitch: 58, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
-        map.once('moveend', () => map.once('idle', () => { if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); } grow(); }));
+        map.once('moveend', () => map.once('idle', () => { collectLak(); if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); } grow(); }));
       };
       const leave = () => {
         entered = false; closePanel(); root.classList.remove('entered', 'away'); setCity(CITIES[0]);
@@ -172,7 +190,8 @@ export default function DemoMap() {
         map.addLayer({ id: 'zone-active-halo', type: 'line', source: 'zones', filter: ['get', 'on'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#1f6fd1', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 14], 'line-opacity': 0.22, 'line-blur': 2 } }, firstSymbol);
         map.addLayer({ id: 'zone-active-line', type: 'line', source: 'zones', filter: ['get', 'on'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#0b4f8a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 4.5], 'line-opacity': 0.95 } }, firstSymbol);
         const ext = { 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true };
-        map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: vec, 'source-layer': 'building', minzoom: 14, filter: ['!=', ['get', 'hide_3d'], true],
+        map.addSource('lak-bld', { type: 'geojson', data: fc([]) });
+        map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'lak-bld', minzoom: 13.5,
           paint: { ...ext, 'fill-extrusion-color': grayColor(), 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } });
         map.addLayer({ id: 'pilot-sel', type: 'line', source: 'pilot-foot', layout: { visibility: 'none' }, paint: { 'line-color': '#ffb000', 'line-width': 3 } }, 'bld-3d');
         map.addLayer({ id: 'pilot-floors', type: 'fill-extrusion', source: 'pilot',
@@ -193,6 +212,7 @@ export default function DemoMap() {
 
       // Nëse përdoruesi afrohet vetë, objekti pilot vendoset sapo të ngarkohen ndërtesat.
       map.on('idle', () => {
+        collectLak();
         if (pilot.placed || map.getZoom() < 14.5) return;
         const hit = findPilot();
         if (hit) placePilot(hit);
