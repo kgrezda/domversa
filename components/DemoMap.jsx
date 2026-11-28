@@ -8,7 +8,8 @@ import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/li
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const H = 3.1; // lartësia e një kati, në metra
-const START = { center: ll(1000, 300), zoom: 12.6, pitch: 0, bearing: 0 };
+const PITCH = 45; // këndi i kyçur i pamjes (aksonometri); klienti mund ta rrotullojë hartën, por jo ta ngrejë/ulë
+const START = { center: ll(1000, 300), zoom: 12.6, pitch: PITCH, bearing: 0 };
 const fc = (features) => ({ type: 'FeatureCollection', features });
 const LAK = { type: 'Polygon', coordinates: [LAKRISHTE_RING] };
 // Çelësi i Google Maps Embed API (në Vercel: NEXT_PUBLIC_GOOGLE_MAPS_KEY). Pa çelës, Street View hapet në skedë të re.
@@ -49,7 +50,7 @@ export default function DemoMap() {
         if (cancelled) return;
         // Fotot nga lart: çdo pllakë kalon këtu dhe pritet sipas kufirit të Lakrishtes.
         try { maplibregl.addProtocol(ORTHO_PROTOCOL, makeOrthoLoader(LAKRISHTE_RING)); } catch (e) { orthoReady = false; }
-        map = new maplibregl.Map({ container: $('.dv-map'), style: STYLE_URL, ...START, maxPitch: 70, attributionControl: { compact: true } });
+        map = new maplibregl.Map({ container: $('.dv-map'), style: STYLE_URL, ...START, minPitch: PITCH, maxPitch: PITCH, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: true } });
       } catch (e) { $('.dv-fail').style.display = 'grid'; return; }
 
       const EXT = ['bld-3d', 'pilot-floors'];
@@ -130,7 +131,7 @@ export default function DemoMap() {
         closeMenus();
         if (c.on) { if (entered) leave(); else { root.classList.remove('away'); setCity(c); map.flyTo({ ...START, duration: reduce ? 0 : 2600 }); } return; }
         entered = false; closePanel(); root.classList.remove('entered'); root.classList.add('away'); setCity(c);
-        map.flyTo({ center: c.c, zoom: 13.6, pitch: 0, bearing: 0, duration: reduce ? 0 : 3000, essential: true });
+        map.flyTo({ center: c.c, zoom: 13.6, pitch: PITCH, bearing: 0, duration: reduce ? 0 : 3000, essential: true });
         toast(`${c.n}: zonat dhe objektet shtohen së shpejti.`);
       };
       const closePanel = () => { $('.dv-panel').classList.remove('open'); selected = false; selFloor = -1; paint(); };
@@ -138,7 +139,7 @@ export default function DemoMap() {
         if (entered) return; entered = true;
         root.classList.add('entered'); root.classList.remove('away'); setCity(CITIES[0], 'Lakrishte');
         setK(0);
-        map.flyTo({ center: PILOT_LNGLAT, zoom: 16.4, pitch: 58, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
+        map.flyTo({ center: PILOT_LNGLAT, zoom: 16.4, pitch: PITCH, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
         map.once('moveend', () => map.once('idle', () => { collectLak(); if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); } grow(); }));
       };
       const leave = () => {
@@ -169,7 +170,7 @@ export default function DemoMap() {
         p.classList.add('open');
         p.querySelector('.close').onclick = closePanel;
         p.querySelectorAll('.unit').forEach((btn) => { btn.onclick = () => showUnit(us[+btn.dataset.i], btn); });
-        map.easeTo({ center: PILOT_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: 60, duration: reduce ? 0 : 900,
+        map.easeTo({ center: PILOT_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: PITCH, duration: reduce ? 0 : 900,
           padding: wide() ? { right: 390, top: 0, bottom: 0, left: 0 } : { bottom: window.innerHeight * 0.45, top: 0, left: 0, right: 0 } });
       };
 
@@ -342,7 +343,10 @@ export default function DemoMap() {
       $('.dv-back').onclick = leave;
       $('.dv-zin').onclick = () => map.zoomIn();
       $('.dv-zout').onclick = () => map.zoomOut();
-      $('.dv-north').onclick = () => map.easeTo({ bearing: entered ? -22 : 0, pitch: entered ? 58 : 0, duration: reduce ? 0 : 700 });
+      $('.dv-north').onclick = () => map.easeTo({ bearing: entered ? -22 : 0, pitch: PITCH, duration: reduce ? 0 : 700 });
+      // Rrotullimi: dy butona (±45°) për ata që nuk e dinë me miun e djathtë ose me dy gishta.
+      $('.dv-rotl').onclick = () => map.easeTo({ bearing: map.getBearing() - 45, duration: reduce ? 0 : 500 });
+      $('.dv-rotr').onclick = () => map.easeTo({ bearing: map.getBearing() + 45, duration: reduce ? 0 : 500 });
     })();
 
     return () => {
@@ -371,6 +375,8 @@ export default function DemoMap() {
       <div className="ctl">
         <button className="box dv-zin" type="button" aria-label="Zmadho">+</button>
         <button className="box dv-zout" type="button" aria-label="Zvogëlo">−</button>
+        <button className="box dv-rotl" type="button" aria-label="Rrotullo majtas">↺</button>
+        <button className="box dv-rotr" type="button" aria-label="Rrotullo djathtas">↻</button>
         <button className="box dv-north" type="button" aria-label="Kthe drejtimin">⌂</button>
       </div>
       <div className="box menu citymenu dv-citymenu" role="menu" aria-label="Zgjidh qytetin" />
