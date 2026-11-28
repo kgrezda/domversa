@@ -109,8 +109,3 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .ortho-credit{display:none}
 .ortho-on .ortho-credit{display:inline}
 .menu [hidden]{display:none}
-.dv-adj{position:absolute;left:12px;bottom:100px;width:min(300px,calc(100% - 24px));padding:12px;z-index:6;font-size:14px}
-.dv-adj[hidden]{display:none}
-.dv-adj label{display:block;margin:6px 0}
-.dv-adj input[type=range]{width:100%}
-.dv-adj .dv-adj-v{margin:8px 0 0;font-size:13px;color:var(--mute);word-break:break-word}

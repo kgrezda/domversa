@@ -44,7 +44,6 @@ export default function DemoMap() {
     let selFloor = -1, selected = false, k = 1, entered = false, touched = false, orthoOn = false, orthoReady = true, orthoWarned = false;
     // Modeli 3D i objektit pilot (nga 3ds Max). 'loading' -> 'ready' ose 'failed' (atëherë përdoret kutia nga OSM).
     let modelApi = null, modelState = 'loading', modelStarted = false, loaded = false, lastPick = 0, lastHit = false;
-    const adjust = new URLSearchParams(window.location.search).has('rregullo'); // paneli për rregullimin e modelit
     const pilot = { ...PILOT, fl: 0, placed: false, found: false };
 
     const pilotColor = () => ['case',
@@ -112,18 +111,6 @@ export default function DemoMap() {
         map.getSource('pilot-foot').setData(fc([{ type: 'Feature', geometry, properties: {} }]));
       };
 
-      // Paneli i rregullimit (vetëm me ?rregullo=1): rrëshqitës për drejtimin, zhvendosjen dhe prerjen e modelit.
-      const setupAdjust = () => {
-        const el = $('.dv-adj'), p = modelApi.place;
-        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -150, 150, 0.5], ['n', 'Veri + / Jug − (m)', -150, 150, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001], ['sunAz', 'Dielli: nga ku vjen (° busull)', 0, 360, 1], ['sunAlt', 'Dielli: lartësia (°)', 10, 80, 1]];
-        el.innerHTML = '<b>Rregullo modelin</b>' + rows.map(([k, l, a, b, s]) => `<label><span>${l}: <output>${p[k]}</output></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${p[k]}"></label>`).join('')
-          + '<button type="button" class="primary dv-adj-copy">Kopjo vlerat</button><p class="dv-adj-v"></p>';
-        el.hidden = false;
-        const show = () => { el.querySelector('.dv-adj-v').textContent = `heading ${p.heading}, e ${p.e}, n ${p.n}, ground ${p.ground}, scale ${p.scale}, sunAz ${p.sunAz}, sunAlt ${p.sunAlt}`; };
-        el.querySelectorAll('input').forEach((inp) => { inp.oninput = () => { const v = +inp.value; modelApi.setPlacement({ [inp.dataset.k]: v }); inp.parentNode.querySelector('output').textContent = v; show(); }; });
-        el.querySelector('.dv-adj-copy').onclick = () => { try { navigator.clipboard.writeText(el.querySelector('.dv-adj-v').textContent); toast('Vlerat u kopjuan.'); } catch (e) { toast('Shkruaji vlerat me dorë.'); } };
-        show();
-      };
       // Modeli 3D ngarkohet vetëm kur klienti hyn në zonë ose afrohet (jo me hapjen e faqes).
       const ensureModel = () => {
         if (modelStarted || !loaded) return;
@@ -134,7 +121,6 @@ export default function DemoMap() {
             if (cancelled) return;
             map.addLayer(api.layer);
             modelApi = api; modelState = 'ready'; pilot.found = true; pilot.placed = true;
-            if (adjust) setupAdjust();
           } catch (e) {
             console.warn('Modeli 3D nuk u ngarkua:', e); modelState = 'failed';
             if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); }
@@ -453,7 +439,6 @@ export default function DemoMap() {
         </div>
         <iframe title="Google Street View" src="about:blank" allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
-      <aside className="box dv-adj" hidden />
       <div className="box dv-tip" />
       <div className="box dv-toast" role="status" />
       <div className="dv-fail"><p>Harta 3D nuk u hap në këtë shfletues (duhet WebGL). Provo në Chrome, Safari ose Firefox të përditësuar.</p></div>
