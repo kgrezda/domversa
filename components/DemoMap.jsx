@@ -450,6 +450,7 @@ export default function DemoMap() {
         sunOn = on;
         sunBtn.setAttribute('aria-pressed', on);
         sunBox.classList.toggle('open', on);
+        setCollapsed(false);
         if (on) { if (!baseLight) baseLight = map.getLight(); closeMenus(); sunUpdate(); }
         else { setPlay(false); if (modelApi) modelApi.setSun(null); if (baseLight) map.setLight(baseLight); }
       };
@@ -457,6 +458,13 @@ export default function DemoMap() {
       sunSeasons.onclick = (ev) => { const b = ev.target.closest('[data-season]'); if (b) setSeason(SEASONS.find((sn) => sn.id === b.dataset.season)); };
       sunRangeEl.oninput = () => { setPlay(false); sunMin = +sunRangeEl.value; sunUpdate(); };
       sunPlayBtn.onclick = () => setPlay(!sunPlay);
+      const sunHide = sunBox.querySelector('.sun-hide');
+      const setCollapsed = (c) => {
+        sunBox.classList.toggle('collapsed', c);
+        sunHide.setAttribute('aria-expanded', !c);
+        sunHide.setAttribute('aria-label', c ? 'Shfaq panelin e insolimit' : 'Fshih panelin e insolimit');
+      };
+      sunHide.onclick = () => setCollapsed(!sunBox.classList.contains('collapsed'));
       sunBtn.onclick = (ev) => { ev.stopPropagation(); setSunMode(!sunOn); };
       setPlay(false); setSeason(season);
 
@@ -506,6 +514,7 @@ export default function DemoMap() {
       <p className="note">Harta dhe ndërtesat: OpenStreetMap. Kufiri i Lakrishtes është i vizatuar saktë; zonat e tjera janë ende të përafërta. Çmimet e banesave janë shembull.<span className="ortho-credit"> Foto nga lart: {ORTHO_CREDIT}.</span></p>
       <aside className="box dv-panel" aria-live="polite" />
       <aside className="box dv-sun" aria-label="Insolimi: dielli gjatë ditës">
+        <button className="sun-hide" type="button" aria-label="Fshih panelin e insolimit" aria-expanded="true"><i aria-hidden="true" /></button>
         <div className="sun-h"><b>Insolimi · dielli</b><span>Lakrishte</span></div>
         <div className="sun-seasons" role="radiogroup" aria-label="Stina" />
         <svg className="sun-arc" viewBox="0 0 300 120" role="img" aria-label="Rruga e diellit nga lindja në perëndim" />

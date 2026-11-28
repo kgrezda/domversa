@@ -114,7 +114,7 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .dv-sunbtn{display:none;align-items:center;justify-content:center}
 .entered .dv-sunbtn{display:inline-flex}
 .dv-sunbtn[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:#10131a}
-.dv-sun{position:absolute;left:12px;bottom:100px;width:min(340px,calc(100% - 76px));padding:12px 14px 14px;z-index:3;display:none}
+.dv-sun{--sl:12px;position:absolute;left:var(--sl);bottom:100px;width:min(340px,calc(100% - 76px));padding:12px 14px 14px;z-index:3;display:none;transition:transform .3s ease}
 .dv-sun.open{display:block}
 .sun-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}
 .sun-h b{font-size:16px;font-weight:600}
@@ -134,4 +134,21 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .sun-range{flex:1;min-width:0;height:44px;accent-color:var(--brand)}
 .sun-time{min-width:3.4em;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .sun-info{margin:6px 0 0;font-size:13px;color:var(--mute)}
-@media(max-width:600px){.dv-sun{left:8px;bottom:96px}}
+
+/* Paneli i insolimit: trekëndëshi në anë e fsheh/shfaq; kompakt në telefon */
+.dv-sun.collapsed{transform:translateX(calc(-100% - var(--sl)))}
+.sun-hide{position:absolute;right:-30px;top:50%;margin-top:-28px;width:30px;height:56px;min-height:0;padding:0;border-radius:0 12px 12px 0;border:1px solid var(--line);border-left:0;background:var(--card);box-shadow:0 6px 24px rgba(16,19,26,.12);display:flex;align-items:center;justify-content:center}
+.sun-hide i{display:block;width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-right:10px solid currentColor;transition:transform .3s ease}
+.dv-sun.collapsed .sun-hide i{transform:rotate(180deg)}
+@media(max-width:600px){
+ .dv-sun{--sl:8px;bottom:96px;padding:10px 12px 12px}
+ .sun-h{margin-bottom:6px}
+ .sun-seasons button{min-height:44px}
+ .sun-arc{height:84px;margin:4px 0 0}
+ .sun-info{font-size:12px}
+}
+@media(max-height:520px){
+ .sun-arc{display:none}
+ .dv-sun{bottom:92px}
+}
+@media(prefers-reduced-motion:reduce){.dv-sun,.sun-hide i{transition:none}}
