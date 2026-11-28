@@ -103,3 +103,9 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .dv-sv iframe{flex:1;width:100%;border:0}
 @media(max-width:600px){.sv-brand{display:none}.sv-back{font-size:14px;padding:0 10px}}
 .sv-h{margin:8px 0 0;font-size:13px;color:#575d6b;max-width:230px}
+.menu .sep{height:1px;background:var(--line);margin:4px 8px;flex:none}
+.filtermenu small{color:var(--mute);font-size:13px}
+.filtermenu i.photo{background:linear-gradient(135deg,#6f9a5b,#b49a74)}
+.ortho-credit{display:none}
+.ortho-on .ortho-credit{display:inline}
+.menu [hidden]{display:none}

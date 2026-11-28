@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { LAKRISHTE_RING } from '@/lib/lakrishte';
 import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zonesGeoJSON, containsPoint } from '@/lib/demoData';
+import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
 
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -26,7 +27,7 @@ export default function DemoMap() {
     window.addEventListener('pageshow', onShow);
 
     const shown = new Set(['sale', 'rent', 'new', 'none']);
-    let selFloor = -1, selected = false, k = 1, entered = false, touched = false;
+    let selFloor = -1, selected = false, k = 1, entered = false, touched = false, orthoOn = false, orthoReady = true, orthoWarned = false;
     const pilot = { ...PILOT, fl: 7, placed: false, found: false };
 
     const pilotColor = () => ['case',
@@ -46,6 +47,8 @@ export default function DemoMap() {
       try {
         maplibregl = (await import('maplibre-gl')).default;
         if (cancelled) return;
+        // Fotot nga lart: çdo pllakë kalon këtu dhe pritet sipas kufirit të Lakrishtes.
+        try { maplibregl.addProtocol(ORTHO_PROTOCOL, makeOrthoLoader(LAKRISHTE_RING)); } catch (e) { orthoReady = false; }
         map = new maplibregl.Map({ container: $('.dv-map'), style: STYLE_URL, ...START, maxPitch: 70, attributionControl: { compact: true } });
       } catch (e) { $('.dv-fail').style.display = 'grid'; return; }
 
@@ -194,6 +197,12 @@ export default function DemoMap() {
         map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', filter: ['!', ['get', 'on']], paint: { 'line-color': '#8a867c', 'line-width': 1.2, 'line-dasharray': [3, 2], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.9, 15.2, 0] } }, firstSymbol);
         map.addLayer({ id: 'zone-active-halo', type: 'line', source: 'zones', filter: ['get', 'on'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#1f6fd1', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 14], 'line-opacity': 0.22, 'line-blur': 2 } }, firstSymbol);
         map.addLayer({ id: 'zone-active-line', type: 'line', source: 'zones', filter: ['get', 'on'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#0b4f8a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 4.5], 'line-opacity': 0.95 } }, firstSymbol);
+        // Foto nga lart: burimi dhe shtresa janë gati por të fikura. Asgjë nuk shkarkohet derisa klienti ta ndezë opsionin.
+        // Shtresa qëndron mbi hartën bazë dhe poshtë shkrimeve dhe zonës, dhe fotot ngarkohen vetëm brenda kutisë së Lakrishtes.
+        if (orthoReady) {
+          map.addSource('ortho', { type: 'raster', tiles: [`${ORTHO_PROTOCOL}://{z}/{x}/{y}`], tileSize: 256, minzoom: 12, maxzoom: 19, bounds: orthoBounds(LAKRISHTE_RING), attribution: ORTHO_CREDIT });
+          map.addLayer({ id: 'ortho', type: 'raster', source: 'ortho', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }, 'zones-fill');
+        }
         const ext = { 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true };
         map.addSource('lak-bld', { type: 'geojson', data: fc([]) });
         map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'lak-bld', minzoom: 13.5,
@@ -286,7 +295,10 @@ export default function DemoMap() {
         tip.style.display = 'block'; tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 14 + 'px';
       });
       map.on('mouseout', () => { $('.dv-tip').style.display = 'none'; });
-      map.on('error', (e) => { console.warn(e && e.error); });
+      map.on('error', (e) => {
+        console.warn(e && e.error);
+        if (e && e.sourceId === 'ortho' && orthoOn && !orthoWarned) { orthoWarned = true; toast('Fotot nga lart nuk po ngarkohen tani. Provo përsëri pak më vonë.'); }
+      });
 
       // Menyja e qyteteve
       const cm = $('.dv-citymenu');
@@ -298,8 +310,22 @@ export default function DemoMap() {
       // Menyja e filtrave: Shitje, Qira, Të reja, Pa listim
       const LEG = [['sale', 'Shitje', COL.sale], ['rent', 'Qira', COL.rent], ['new', 'Të reja', COL.new], ['none', 'Pa listim', '#cfcac0']];
       const fm = $('.dv-filtermenu');
-      fm.innerHTML = LEG.map(([s, l, c]) => `<button type="button" role="menuitemcheckbox" aria-checked="true" data-s="${s}"><i style="background:${c}"></i><span>${l}</span><b aria-hidden="true">✓</b></button>`).join('');
-      const filterLabel = () => { $('.dv-filtercount').textContent = shown.size === LEG.length ? 'Të gjitha' : `${shown.size} nga ${LEG.length}`; };
+      fm.innerHTML = LEG.map(([s, l, c]) => `<button type="button" role="menuitemcheckbox" aria-checked="true" data-s="${s}"><i style="background:${c}"></i><span>${l}</span><b aria-hidden="true">✓</b></button>`).join('')
+        + '<div class="sep" role="separator"></div>'
+        + `<button type="button" role="menuitemcheckbox" aria-checked="false" data-o="1"${orthoReady ? '' : ' hidden'}><i class="photo"></i><span>Foto nga lart <small>· Lakrishte</small></span><b aria-hidden="true">✓</b></button>`;
+      const filterLabel = () => { $('.dv-filtercount').textContent = (shown.size === LEG.length ? 'Të gjitha' : `${shown.size} nga ${LEG.length}`) + (orthoOn ? ' + foto' : ''); };
+      // Foto nga lart: ndizet/fiket; ndërtesat 3D bëhen pak të tejdukshme që të duket fotoja poshtë tyre.
+      const setOrtho = (on) => {
+        if (!map.getLayer('ortho')) return;
+        orthoOn = on;
+        map.setLayoutProperty('ortho', 'visibility', on ? 'visible' : 'none');
+        if (map.getLayer('bld-3d')) map.setPaintProperty('bld-3d', 'fill-extrusion-opacity', on ? 0.72 : 0.96);
+        fm.querySelector('[data-o]').setAttribute('aria-checked', on);
+        root.classList.toggle('ortho-on', on);
+        filterLabel();
+        if (on && !entered && !root.classList.contains('away')) enter();
+      };
+      fm.querySelector('[data-o]').onclick = (ev) => { ev.stopPropagation(); setOrtho(!orthoOn); };
       fm.querySelectorAll('[data-s]').forEach((btn) => {
         btn.onclick = (ev) => {
           ev.stopPropagation();
@@ -311,7 +337,7 @@ export default function DemoMap() {
       filterLabel();
       const onDocClick = (ev) => { if (!ev.target.closest('.dv-citymenu, .dv-filtermenu')) closeMenus(); };
       document.addEventListener('click', onDocClick);
-      cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); };
+      cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); try { maplibregl.removeProtocol(ORTHO_PROTOCOL); } catch (e) { /* */ } };
       $('.dv-enter').onclick = enter;
       $('.dv-back').onclick = leave;
       $('.dv-zin').onclick = () => map.zoomIn();
@@ -355,7 +381,7 @@ export default function DemoMap() {
           Shfaq: <span className="dv-filtercount">Të gjitha</span> <span className="caret" aria-hidden="true">▾</span>
         </button>
       </div>
-      <p className="note">Harta dhe ndërtesat: OpenStreetMap. Kufiri i Lakrishtes është i vizatuar saktë; zonat e tjera janë ende të përafërta. Çmimet e banesave janë shembull.</p>
+      <p className="note">Harta dhe ndërtesat: OpenStreetMap. Kufiri i Lakrishtes është i vizatuar saktë; zonat e tjera janë ende të përafërta. Çmimet e banesave janë shembull.<span className="ortho-credit"> Foto nga lart: {ORTHO_CREDIT}.</span></p>
       <aside className="box dv-panel" aria-live="polite" />
       <div className="dv-sv" role="dialog" aria-label="Street View">
         <div className="sv-bar">
