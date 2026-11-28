@@ -352,11 +352,7 @@ export default function DemoMap() {
       $('.dv-back').onclick = leave;
       $('.dv-zin').onclick = () => map.zoomIn();
       $('.dv-zout').onclick = () => map.zoomOut();
-      $('.dv-north').onclick = () => map.easeTo({ bearing: entered ? -22 : 0, pitch: PITCH, duration: reduce ? 0 : 700 });
-      // Rrotullimi: dy butona (±45°) për ata që nuk e dinë me miun e djathtë ose me dy gishta.
-      $('.dv-rotl').onclick = () => map.easeTo({ bearing: map.getBearing() - 45, duration: reduce ? 0 : 500 });
-      $('.dv-rotr').onclick = () => map.easeTo({ bearing: map.getBearing() + 45, duration: reduce ? 0 : 500 });
-    })();
+      $('.dv-north').onclick = () => map.easeTo({ bearing: entered ? -22 : 0, pitch: PITCH, duration: reduce ? 0 : 700 });    })();
 
     return () => {
       cancelled = true; cancelAnimationFrame(anim); clearTimeout(enterTimer); cleanup(); window.removeEventListener('pageshow', onShow);
@@ -378,14 +374,12 @@ export default function DemoMap() {
       </header>
       <section className="intro box">
         <h1>Prishtina, e ndarë në zona</h1>
-        <p>Zgjidh një zonë. Në pilot është hapur Lakrishtja: afrohu dhe ndërtesat ngrihen në 3D. Objektet me banesa në listim kanë ngjyrë.</p>
+        <p>Zgjidh një zonë. Në pilot është hapur Lakrishtja: afrohu dhe ndërtesat ngrihen në 3D. Objektet me banesa në listim kanë ngjyrë. Rrotulloje hartën me dy gishta (ose me butonin e djathtë të miut).</p>
         <button className="primary dv-enter" type="button">Hyr në Lakrishte</button>
       </section>
       <div className="ctl">
         <button className="box dv-zin" type="button" aria-label="Zmadho">+</button>
         <button className="box dv-zout" type="button" aria-label="Zvogëlo">−</button>
-        <button className="box dv-rotl" type="button" aria-label="Rrotullo majtas">↺</button>
-        <button className="box dv-rotr" type="button" aria-label="Rrotullo djathtas">↻</button>
         <button className="box dv-north" type="button" aria-label="Kthe drejtimin">⌂</button>
       </div>
       <div className="box menu citymenu dv-citymenu" role="menu" aria-label="Zgjidh qytetin" />
