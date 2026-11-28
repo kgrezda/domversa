@@ -200,7 +200,7 @@ export default function DemoMap() {
         // Foto nga lart: burimi dhe shtresa janë gati por të fikura. Asgjë nuk shkarkohet derisa klienti ta ndezë opsionin.
         // Shtresa qëndron mbi hartën bazë dhe poshtë shkrimeve dhe zonës, dhe fotot ngarkohen vetëm brenda kutisë së Lakrishtes.
         if (orthoReady) {
-          map.addSource('ortho', { type: 'raster', tiles: [`${ORTHO_PROTOCOL}://{z}/{x}/{y}`], tileSize: 256, minzoom: 12, maxzoom: 19, bounds: orthoBounds(LAKRISHTE_RING), attribution: ORTHO_CREDIT });
+          map.addSource('ortho', { type: 'raster', tiles: [`${ORTHO_PROTOCOL}://{z}/{x}/{y}`], tileSize: 256, minzoom: 12, maxzoom: 18, bounds: orthoBounds(LAKRISHTE_RING), attribution: ORTHO_CREDIT });
           map.addLayer({ id: 'ortho', type: 'raster', source: 'ortho', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }, 'zones-fill');
         }
         const ext = { 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true };
