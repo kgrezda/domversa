@@ -222,12 +222,30 @@ export default function DemoMap() {
       map.on('touchstart', () => { touched = true; });
       map.on('zoom', () => root.classList.toggle('near', map.getZoom() > 14.3));
       const pickAt = (pt) => map.queryRenderedFeatures(pt, { layers: ['pilot-floors', 'bld-3d', 'zones-fill'] });
+      // Rrugët e hartës bazë (OpenMapTiles: shtresa 'transportation')
+      const roadLayers = () => map.getStyle().layers.filter((l) => l['source-layer'] === 'transportation' && l.type === 'line').map((l) => l.id);
+      let svPopup = null;
+      const streetView = (e) => {
+        const pad = 8, bbox = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+        const road = map.queryRenderedFeatures(bbox, { layers: roadLayers() })[0];
+        if (!road) return false;
+        const { lng, lat } = e.lngLat;
+        const name = road.properties && (road.properties['name:latin'] || road.properties.name);
+        const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}`;
+        if (svPopup) svPopup.remove();
+        const el = document.createElement('div'); el.className = 'sv';
+        el.innerHTML = `${name ? `<p class="sv-n">${name}</p>` : ''}<a class="primary sv-a" href="${url}" target="_blank" rel="noopener noreferrer">Shiko Street View</a>`;
+        svPopup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 10 }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
+        return true;
+      };
       map.on('click', (e) => {
-        const fs = pickAt(e.point); if (!fs.length) { closePanel(); return; }
-        const f = fs[0], lid = f.layer.id;
-        if (lid === 'pilot-floors') openPanel();
-        else if (lid === 'bld-3d') { closePanel(); toast('Ky objekt nuk ka ende banesa në listim.'); }
-        else if (f.properties.n === 'Lakrishte') { if (entered) closePanel(); else enter(); }
+        const fs = pickAt(e.point);
+        const f = fs[0], lid = f && f.layer.id;
+        if (lid === 'pilot-floors') { openPanel(); return; }
+        if (lid === 'bld-3d') { closePanel(); toast('Ky objekt nuk ka ende banesa në listim.'); return; }
+        if (map.getZoom() >= 14 && streetView(e)) return;
+        if (!f) { closePanel(); return; }
+        if (f.properties.n === 'Lakrishte') { if (entered) closePanel(); else enter(); }
         else toast(`${f.properties.n}: zona hapet së shpejti.`);
       });
       map.on('mousemove', (e) => {
