@@ -4,7 +4,18 @@ import { useEffect, useRef } from 'react';
 import { LAKRISHTE_RING } from '@/lib/lakrishte';
 import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zonesGeoJSON, containsPoint } from '@/lib/demoData';
 import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
-import { createModelLayer } from '@/lib/modelLayer';
+import { createModelLayer, MODEL_PLACE, MODEL_SIZE } from '@/lib/modelLayer';
+
+// Vendi real i kullës në hartë (qendra) dhe kontura e planit të saj. Përdoren për kunjën, kamerën
+// dhe për të mos vizatuar kutinë e OSM nën model.
+const MODEL_LNGLAT = ll(MODEL_PLACE.e, MODEL_PLACE.n);
+const MODEL_FOOT = (() => {
+  const h = (MODEL_PLACE.heading * Math.PI) / 180, k = MODEL_PLACE.scale;
+  const a1 = [Math.sin(h), Math.cos(h)], a2 = [Math.cos(h), -Math.sin(h)];
+  const hx = (MODEL_SIZE.x / 2) * k + 3, hz = (MODEL_SIZE.z / 2) * k + 3;
+  const pt = (u, v) => ll(MODEL_PLACE.e + u * hx * a1[0] + v * hz * a2[0], MODEL_PLACE.n + u * hx * a1[1] + v * hz * a2[1]);
+  return { type: 'Polygon', coordinates: [[pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1), pt(-1, -1)]] };
+})();
 
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -88,7 +99,7 @@ export default function DemoMap() {
       const findPilot = () => {
         if (!vec || modelState !== 'failed') return undefined; // kutia nga OSM përdoret vetëm nëse modeli 3D nuk ngarkohet
         const fs = map.querySourceFeatures(vec, { sourceLayer: 'building' });
-        return fs.find((f) => f.geometry && containsPoint(f.geometry, PILOT_LNGLAT));
+        return fs.find((f) => f.geometry && containsPoint(f.geometry, MODEL_LNGLAT));
       };
       const placePilot = (hit) => {
         const geometry = hit ? hit.geometry : rectAround(30, 22);
@@ -104,7 +115,7 @@ export default function DemoMap() {
       // Paneli i rregullimit (vetëm me ?rregullo=1): rrëshqitës për drejtimin, zhvendosjen dhe prerjen e modelit.
       const setupAdjust = () => {
         const el = $('.dv-adj'), p = modelApi.place;
-        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -80, 80, 0.5], ['n', 'Veri + / Jug − (m)', -80, 80, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001]];
+        const rows = [['heading', 'Drejtimi (° busull)', 0, 360, 0.5], ['e', 'Lindje + / Perëndim − (m)', -150, 150, 0.5], ['n', 'Veri + / Jug − (m)', -150, 150, 0.5], ['ground', 'Prerja nën tokë (m)', 0, 20, 0.1], ['scale', 'Shkalla', 0.9, 1.1, 0.001]];
         el.innerHTML = '<b>Rregullo modelin</b>' + rows.map(([k, l, a, b, s]) => `<label><span>${l}: <output>${p[k]}</output></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${p[k]}"></label>`).join('')
           + '<button type="button" class="primary dv-adj-copy">Kopjo vlerat</button><p class="dv-adj-v"></p>';
         el.hidden = false;
@@ -141,7 +152,7 @@ export default function DemoMap() {
           const r = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null;
           if (!r || !r.length) return;
           let cx = 0, cy = 0; r.forEach((pt) => { cx += pt[0]; cy += pt[1]; }); cx /= r.length; cy /= r.length;
-          if (!containsPoint(LAK, [cx, cy]) || containsPoint(g, PILOT_LNGLAT)) return;
+          if (!containsPoint(LAK, [cx, cy]) || containsPoint(g, MODEL_LNGLAT) || containsPoint(g, PILOT_LNGLAT) || containsPoint(MODEL_FOOT, [cx, cy])) return;
           const key = (f.id != null ? f.id : '') + ':' + r.length + ':' + r[0][0].toFixed(6) + ',' + r[0][1].toFixed(6);
           if (!lakB.has(key)) lakB.set(key, { type: 'Feature', geometry: g, properties: { render_height: f.properties.render_height, render_min_height: f.properties.render_min_height } });
         });
@@ -174,7 +185,7 @@ export default function DemoMap() {
         if (entered) return; entered = true; ensureModel();
         root.classList.add('entered'); root.classList.remove('away'); setCity(CITIES[0], 'Lakrishte');
         setK(0);
-        map.flyTo({ center: PILOT_LNGLAT, zoom: 16.4, pitch: PITCH, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
+        map.flyTo({ center: MODEL_LNGLAT, zoom: 16.4, pitch: PITCH, bearing: -22, duration: reduce ? 0 : 3800, essential: true });
         map.once('moveend', () => map.once('idle', () => { collectLak(); if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); } grow(); }));
       };
       const leave = () => {
@@ -205,7 +216,7 @@ export default function DemoMap() {
         p.classList.add('open');
         p.querySelector('.close').onclick = closePanel;
         p.querySelectorAll('.unit').forEach((btn) => { btn.onclick = () => showUnit(us[+btn.dataset.i], btn); });
-        map.easeTo({ center: PILOT_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: PITCH, duration: reduce ? 0 : 900,
+        map.easeTo({ center: MODEL_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: PITCH, duration: reduce ? 0 : 900,
           padding: wide() ? { right: 390, top: 0, bottom: 0, left: 0 } : { bottom: window.innerHeight * 0.45, top: 0, left: 0, right: 0 } });
       };
 
@@ -257,7 +268,7 @@ export default function DemoMap() {
         // Etiketa e objektit pilot (shfaqet kur klienti afrohet).
         const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = 'Objekti pilot · 4 banesa';
         pin.onclick = (ev) => { ev.stopPropagation(); openPanel(); };
-        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat(PILOT_LNGLAT).addTo(map);
+        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat(MODEL_LNGLAT).addTo(map);
         loaded = true;
         // Kthimi nga Street View: harta rihapet aty ku ishte klienti.
         let back = null;
