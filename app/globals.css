@@ -152,3 +152,6 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
  .dv-sun{bottom:92px}
 }
 @media(prefers-reduced-motion:reduce){.dv-sun,.sun-hide i{transition:none}}
+
+/* Lista e shenjave nga tabela e fasadave */
+.unit.g{grid-template-columns:5.2em 1fr auto;font-size:14px}
