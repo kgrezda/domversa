@@ -99,7 +99,7 @@ export default function DemoMap() {
       // Shenjat e pakonfirmuara (gri) shfaqen vetëm kur filtri "Pa listim" është i ndezur.
       const applyMarks = () => {
         if (!modelApi) return;
-        modelApi.setMarks(cells.filter((c) => shown.has(c.fr === 'stale' ? 'none' : c.st)).map((c) => ({ ...markBox(c), ref: c, color: hl.has(c) ? '#ffb000' : colOf(c) })));
+        modelApi.setMarks(cells.filter((c) => shown.has(c.fr === 'stale' ? 'none' : c.st)).map((c) => ({ ...markBox(c), ref: c, hl: hl.has(c), color: colOf(c) })));
       };
       const loadFacades = async () => {
         const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return parseCsv(await r.text()); };
