@@ -144,7 +144,7 @@ export default function DemoMap() {
             if (cancelled) return;
             map.addLayer(api.layer);
             modelApi = api; modelState = 'ready'; pilot.found = true; pilot.placed = true;
-            applyMarks();
+            applyMarks(); syncBuildings();
             if (sunOn) sunUpdate();
           } catch (e) {
             console.warn('Modeli 3D nuk u ngarkua:', e); modelState = 'failed';
@@ -155,6 +155,11 @@ export default function DemoMap() {
 
       // Vetëm ndërtesat brenda Lakrishtes ngrihen në 3D; jashtë saj harta mbetet e sheshtë (më e qartë dhe më e lehtë).
       const lakB = new Map();
+      // Ndërtesat e Lakrishtes i jepen shtresës 3D që të hedhin hije kur dielli real është i ndezur.
+      const syncBuildings = () => {
+        if (!modelApi) return;
+        modelApi.setBuildings([...lakB.entries()].map(([key, arr]) => ({ key, g: arr[0].geometry, h: arr[0].properties.render_height, m0: arr[0].properties.render_min_height })));
+      };
       // Çdo ndërtesë ndahet në kate (një vëllim për kat, me hapësirë të vogël ndërmjet), që të dallohet sa kate ka.
       const floorsOf = (g, rh, rmin) => {
         const h = rh != null ? rh : 6, m0 = rmin || 0, span = Math.max(h - m0, 0.5);
@@ -174,7 +179,7 @@ export default function DemoMap() {
           const key = (f.id != null ? f.id : '') + ':' + r.length + ':' + r[0][0].toFixed(6) + ',' + r[0][1].toFixed(6);
           if (!lakB.has(key)) lakB.set(key, floorsOf(g, f.properties.render_height, f.properties.render_min_height));
         });
-        if (lakB.size !== before) map.getSource('lak-bld').setData(fc([...lakB.values()].flat()));
+        if (lakB.size !== before) { map.getSource('lak-bld').setData(fc([...lakB.values()].flat())); syncBuildings(); }
       };
 
       const wide = () => window.innerWidth > 600;
