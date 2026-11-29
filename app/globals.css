@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .ctl{position:absolute;right:12px;bottom:48px;display:flex;flex-direction:column;gap:6px;z-index:2}
 .ctl button{width:44px;padding:0;font-size:20px}
 .note{position:absolute;left:12px;right:12px;bottom:10px;margin:0;font-size:13px;color:#4a505c;text-shadow:0 0 6px #eceee9;z-index:1}
-.dv-panel{position:absolute;right:12px;top:78px;bottom:12px;width:min(370px,calc(100% - 24px));overflow:auto;padding:18px;transform:translateX(115%);transition:transform .35s ease;z-index:3}
+.dv-panel{position:absolute;right:12px;top:78px;bottom:12px;width:min(370px,calc(100% - 24px));overflow:hidden;padding:0;display:flex;flex-direction:column;transform:translateX(115%);transition:transform .35s ease;z-index:3}
 .dv-panel.open{transform:none}
 .dv-panel h2{font-size:26px;line-height:1.1;margin:2px 0 8px;font-weight:600}
 .kick{color:var(--mute);font-size:14px;margin:0}
@@ -178,3 +178,17 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
  .dv-panel.min{max-height:none}
  .dv-panel.min .det,.dv-panel.min .units,.dv-panel.min .more,.dv-panel.min .kick+.kick{display:none}
 }
+
+/* Paneli: X sipër dhe butonat poshtë janë të fiksuar; pjesa e mesme rrëshqet */
+.pbody{flex:1 1 auto;min-height:0;overflow:auto;padding:18px;overscroll-behavior:contain}
+.pfoot{flex:0 0 auto;padding:10px 18px 14px;border-top:1px solid var(--line)}
+.pfoot:empty{display:none}
+.pfoot .msg{margin:0 0 8px}
+@media(max-width:600px){
+ .dv-panel,.dv-panel.compact{padding:0}
+ .pbody{padding:12px 14px}
+ .pfoot{padding:8px 14px 10px}
+ .dv-panel.min .pfoot{display:none}
+}
+.dv-panel.min .pbody{overflow:hidden}
+.dv-panel h2{padding-right:44px}

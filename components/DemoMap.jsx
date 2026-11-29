@@ -211,14 +211,19 @@ export default function DemoMap() {
         map.flyTo({ ...START, duration: reduce ? 0 : 2600 });
       };
 
+      // Butonat "Hyr brenda" dhe "Kontakto shitësin" janë të fiksuar poshtë panelit; pjesa tjetër rrëshqet.
+      const setFoot = () => {
+        const f = $('.dv-foot');
+        f.innerHTML = '<p class="msg"></p><div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div>';
+        f.querySelector('[data-a=tour]').onclick = () => { f.querySelector('.msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
+        f.querySelector('[data-a=contact]').onclick = () => { f.querySelector('.msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
+      };
       const showUnit = (u, btn) => {
         selected = true; selFloor = u.fl; paint();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
         $('.dv-det').innerHTML = `<p class="big">${eur(u.p)}</p>
-          <dl><dt>Kati</dt><dd>${u.fl}${pilot.fl ? ' nga ' + pilot.fl : ''}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>
-          <div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div><p class="msg"></p>`;
-        $('.dv-det [data-a=tour]').onclick = () => { $('.dv-det .msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
-        $('.dv-det [data-a=contact]').onclick = () => { $('.dv-det .msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
+          <dl><dt>Kati</dt><dd>${u.fl}${pilot.fl ? ' nga ' + pilot.fl : ''}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>`;
+        setFoot();
       };
 
       // Rruga më e afërt me secilën anë të objektit (nga emrat e rrugëve të hartës bazë). Kthen null nëse harta s'i ka ngarkuar ende.
@@ -279,12 +284,7 @@ export default function DemoMap() {
       const detailHtml = (g, one = false) => {
         const sd = SIDES[g.side], [y0, y1] = LEVELS[g.lvl], st = streetsBySide(), rr = st && st[g.side];
         return `${one ? '' : `<p class="big" style="color:${colOf(g)}">${lblOf(g)}</p>`}
-          <dl>${one ? '' : `<dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd>`}<dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')}${one ? '' : ' (nga e majta, shikuar nga jashtë)'}</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}<dt>Konfirmuar</dt><dd>${g.conf ? new Date(g.conf).toLocaleDateString('de-DE') : 'pa datë'}${g.fr === 'stale' ? ` · më shumë se ${GRAY_DAYS} ditë, shitësi duhet ta konfirmojë` : ''}</dd></dl>
-          <div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div><p class="msg"></p>`;
-      };
-      const bindDetail = () => {
-        $('.dv-det [data-a=tour]').onclick = () => { $('.dv-det .msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
-        $('.dv-det [data-a=contact]').onclick = () => { $('.dv-det .msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
+          <dl>${one ? '' : `<dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd>`}<dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')}${one ? '' : ' (nga e majta, shikuar nga jashtë)'}</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}<dt>Konfirmuar</dt><dd>${g.conf ? new Date(g.conf).toLocaleDateString('de-DE') : 'pa datë'}${g.fr === 'stale' ? ` · më shumë se ${GRAY_DAYS} ditë, shitësi duhet ta konfirmojë` : ''}</dd></dl>`;
       };
       // Kamera drejt objektit (dhe, nëse jepet ana, kthehet drejt fasadës që shikon nga jashtë).
       const fitObject = (side, compact) => {
@@ -296,7 +296,7 @@ export default function DemoMap() {
       const showGroup = (g, btn) => {
         selected = true; hl = new Set(cells.filter((c) => gkey(c) === gkey(g))); applyMarks();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
-        $('.dv-det').innerHTML = detailHtml(g); bindDetail();
+        $('.dv-det').innerHTML = detailHtml(g); setFoot();
         const cur = map.getBearing(), want = (SIDES[g.side].bearing + 180) % 360;
         map.easeTo({ bearing: cur + (((want - cur + 540) % 360) - 180), duration: reduce ? 0 : 900 });
       };
@@ -311,15 +311,15 @@ export default function DemoMap() {
         selected = true; selFloor = -1; hl = new Set(run); paint();
         const p = $('.dv-panel');
         p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
-          <p class="kick">Lakrishte · ${BLOCKS[g.blk].name} · ${LEVELS[g.lvl][0]}–${LEVELS[g.lvl][1]} m</p><h2>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</h2>
+          <div class="pbody"><p class="kick">Lakrishte · ${BLOCKS[g.blk].name} · ${LEVELS[g.lvl][0]}–${LEVELS[g.lvl][1]} m</p><h2>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</h2>
           <span class="stat" style="background:${colOf(g)}">${lblOf(g)}</span>
           <div class="det dv-det one">${detailHtml(g, true)}</div>
-          <button class="more" type="button">Shiko të gjithë objektin</button>`;
+          <button class="more" type="button">Shiko të gjithë objektin</button></div><div class="pfoot dv-foot"></div>`;
         p.classList.remove('min'); p.classList.add('open', 'compact');
         p.querySelector('.close').onclick = closePanel;
         p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
         p.querySelector('.more').onclick = openPanel;
-        bindDetail();
+        setFoot();
         fitObject(g.side, true);
       };
       const openPanel = () => {
@@ -334,12 +334,12 @@ export default function DemoMap() {
           ? gs.map((g, i) => `<button class="unit g" type="button" data-i="${i}"><span>${BLOCKS[g.blk].name}</span><span>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</span><span class="p" style="color:${colOf(g)}">${lblOf(g)}</span></button>`).join('')
           : us.map((u, i) => `<button class="unit" type="button" data-i="${i}"><span>Kati ${u.fl}</span><span>${u.r} · ${u.m} m²</span><span class="p">${eur(u.p)}</span></button>`).join('');
         p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
-          <p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
+          <div class="pbody"><p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
           <span class="stat" style="background:${COL.sale}">${gs.length ? `${gs.length} shenja nga tabela` : `${LBL.sale} · ${us.length} banesa`}</span>
           ${streets ? `<p class="kick">Rrugët pranë anëve: ${streets}</p>` : ''}
           <p class="kick">Zgjidh ${gs.length ? 'shenjën: fasada e saj ndriçohet në objekt' : 'banesën: kati i saj ndriçohet në objekt'}.</p>
           <div class="units">${list}</div>
-          <div class="det dv-det"><p class="kick">Asnjë banesë e zgjedhur.</p></div>`;
+          <div class="det dv-det"><p class="kick">Asnjë banesë e zgjedhur.</p></div></div><div class="pfoot dv-foot"></div>`;
         p.classList.remove('min', 'compact'); p.classList.add('open');
         p.querySelector('.close').onclick = closePanel;
         p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
