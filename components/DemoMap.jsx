@@ -535,7 +535,6 @@ export default function DemoMap() {
       document.addEventListener('click', onDocClick);
       cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); try { maplibregl.removeProtocol(ORTHO_PROTOCOL); } catch (e) { /* */ } };
       $('.dv-enter').onclick = enter;
-      $('.dv-back').onclick = leave;
       // ---------- Insolimi: dielli real gjatë ditës, katër stinët dhe hijet e kullës ----------
       const sunBtn = $('.dv-sunbtn'), sunBox = $('.dv-sun');
       const SLAT = PILOT_LNGLAT[1], SLNG = PILOT_LNGLAT[0];
@@ -635,7 +634,6 @@ export default function DemoMap() {
             <span className="dv-cityname">Prishtinë</span><span className="zone dv-zone" /><span className="caret" aria-hidden="true">▾</span>
           </button>
         </div>
-        <button className="box back dv-back" type="button" aria-label="Kthehu te qyteti" title="Kthehu te qyteti">←</button>
       </header>
       <section className="intro box">
         <h1>Prishtina, e ndarë në zona</h1>
