@@ -51,7 +51,7 @@ export default function DemoMap() {
     // Modeli 3D i objektit pilot (nga 3ds Max). 'loading' -> 'ready' ose 'failed' (atëherë përdoret kutia nga OSM).
     let modelApi = null, modelState = 'loading', modelStarted = false, loaded = false, lastPick = 0, lastHit = false;
     const pilot = { ...PILOT, fl: 0, placed: false, found: false };
-    let cells = [], hlKey = '', streetCache = null; // qelizat e shënuara nga tabela, grupi i zgjedhur, rrugët pranë anëve
+    let cells = [], hl = new Set(), streetCache = null; // qelizat e shënuara nga tabela, qelizat e theksuara, rrugët pranë anëve
 
     const pilotColor = () => ['case',
       ['all', ['==', selected, true], ['==', ['get', 'fl'], selFloor]], '#ffb000',
@@ -99,7 +99,7 @@ export default function DemoMap() {
       // Shenjat e pakonfirmuara (gri) shfaqen vetëm kur filtri "Pa listim" është i ndezur.
       const applyMarks = () => {
         if (!modelApi) return;
-        modelApi.setMarks(cells.filter((c) => shown.has(c.fr === 'stale' ? 'none' : c.st)).map((c) => ({ ...markBox(c), color: hlKey && gkey(c) === hlKey ? '#ffb000' : colOf(c) })));
+        modelApi.setMarks(cells.filter((c) => shown.has(c.fr === 'stale' ? 'none' : c.st)).map((c) => ({ ...markBox(c), ref: c, color: hl.has(c) ? '#ffb000' : colOf(c) })));
       };
       const loadFacades = async () => {
         const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return parseCsv(await r.text()); };
@@ -198,7 +198,7 @@ export default function DemoMap() {
         map.flyTo({ center: c.c, zoom: 13.6, pitch: PITCH, bearing: 0, duration: reduce ? 0 : 3000, essential: true });
         toast(`${c.n}: zonat dhe objektet shtohen së shpejti.`);
       };
-      const closePanel = () => { $('.dv-panel').classList.remove('open'); selected = false; selFloor = -1; hlKey = ''; paint(); };
+      const closePanel = () => { $('.dv-panel').classList.remove('open'); selected = false; selFloor = -1; hl = new Set(); paint(); };
       const enter = () => {
         if (entered) return; entered = true; ensureModel();
         root.classList.add('entered'); root.classList.remove('away'); setCity(CITIES[0], 'Lakrishte');
@@ -274,22 +274,57 @@ export default function DemoMap() {
         return [...m.values()].sort((a, c) => (a.blk === c.blk ? lv(c.lvl) - lv(a.lvl) : a.blk < c.blk ? -1 : 1));
       };
       const lvLabel = (l) => (l[0] === 'K' ? 'Kati ' : 'Podiumi ') + l.slice(1);
-      const showGroup = (g, btn) => {
-        selected = true; hlKey = gkey(g); applyMarks();
-        $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
+      // Detajet e një banese (vendet në një kat dhe anë) dhe butonat e kontaktit.
+      // one = paneli i një shenje: objekti, kati dhe ana janë në titull, kështu këtu mbeten vetëm detajet e tjera.
+      const detailHtml = (g, one = false) => {
         const sd = SIDES[g.side], [y0, y1] = LEVELS[g.lvl], st = streetsBySide(), rr = st && st[g.side];
-        $('.dv-det').innerHTML = `<p class="big" style="color:${colOf(g)}">${lblOf(g)}</p>
-          <dl><dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd><dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')} (nga e majta, shikuar nga jashtë)</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}<dt>Konfirmuar</dt><dd>${g.conf ? new Date(g.conf).toLocaleDateString('de-DE') : 'pa datë'}${g.fr === 'stale' ? ` · më shumë se ${GRAY_DAYS} ditë, shitësi duhet ta konfirmojë` : ''}</dd></dl>
+        return `${one ? '' : `<p class="big" style="color:${colOf(g)}">${lblOf(g)}</p>`}
+          <dl>${one ? '' : `<dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd>`}<dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')}${one ? '' : ' (nga e majta, shikuar nga jashtë)'}</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}<dt>Konfirmuar</dt><dd>${g.conf ? new Date(g.conf).toLocaleDateString('de-DE') : 'pa datë'}${g.fr === 'stale' ? ` · më shumë se ${GRAY_DAYS} ditë, shitësi duhet ta konfirmojë` : ''}</dd></dl>
           <div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div><p class="msg"></p>`;
+      };
+      const bindDetail = () => {
         $('.dv-det [data-a=tour]').onclick = () => { $('.dv-det .msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
         $('.dv-det [data-a=contact]').onclick = () => { $('.dv-det .msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
-        // kamera kthehet drejt fasadës (shikon nga jashtë)
-        const cur = map.getBearing(), want = (sd.bearing + 180) % 360, diff = ((want - cur + 540) % 360) - 180;
-        map.easeTo({ bearing: cur + diff, duration: reduce ? 0 : 900 });
+      };
+      // Kamera drejt objektit (dhe, nëse jepet ana, kthehet drejt fasadës që shikon nga jashtë).
+      const fitObject = (side, compact) => {
+        const o = { center: MODEL_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: PITCH, duration: reduce ? 0 : 900,
+          padding: wide() ? { right: 390, top: 0, bottom: 0, left: 0 } : { bottom: window.innerHeight * (compact ? 0.32 : 0.42), top: 0, left: 0, right: 0 } };
+        if (side) { const cur = map.getBearing(), want = (SIDES[side].bearing + 180) % 360; o.bearing = cur + (((want - cur + 540) % 360) - 180); }
+        map.easeTo(o);
+      };
+      const showGroup = (g, btn) => {
+        selected = true; hl = new Set(cells.filter((c) => gkey(c) === gkey(g))); applyMarks();
+        $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
+        $('.dv-det').innerHTML = detailHtml(g); bindDetail();
+        const cur = map.getBearing(), want = (SIDES[g.side].bearing + 180) % 360;
+        map.easeTo({ bearing: cur + (((want - cur + 540) % 360) - 180), duration: reduce ? 0 : 900 });
+      };
+      // Klikimi mbi një shenjë ngjyrë: paneli tregon vetëm atë pronë, jo krejt objektin.
+      // Vendet fqinje në të njëjtin kat/anë me të njëjtin status janë e njëjta banesë.
+      const openMark = (c) => {
+        const same = (x) => x.blk === c.blk && x.lvl === c.lvl && x.side === c.side && x.st === c.st && x.fr === c.fr;
+        const run = [c];
+        for (let n = c.slot - 1, x; (x = cells.find((y) => same(y) && y.slot === n)); n -= 1) run.unshift(x);
+        for (let n = c.slot + 1, x; (x = cells.find((y) => same(y) && y.slot === n)); n += 1) run.push(x);
+        const g = { ...c, slots: run.map((x) => x.slot) };
+        selected = true; selFloor = -1; hl = new Set(run); paint();
+        const p = $('.dv-panel');
+        p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
+          <p class="kick">Lakrishte · ${BLOCKS[g.blk].name} · ${LEVELS[g.lvl][0]}–${LEVELS[g.lvl][1]} m</p><h2>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</h2>
+          <span class="stat" style="background:${colOf(g)}">${lblOf(g)}</span>
+          <div class="det dv-det one">${detailHtml(g, true)}</div>
+          <button class="more" type="button">Shiko të gjithë objektin</button>`;
+        p.classList.remove('min'); p.classList.add('open', 'compact');
+        p.querySelector('.close').onclick = closePanel;
+        p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
+        p.querySelector('.more').onclick = openPanel;
+        bindDetail();
+        fitObject(g.side, true);
       };
       const openPanel = () => {
         if (!pilot.placed) { const hit = findPilot(); if (hit) placePilot(hit); }
-        selected = true; selFloor = -1; hlKey = ''; paint();
+        selected = true; selFloor = -1; hl = new Set(); paint();
         const gs = groups();
         const us = [...pilot.units].sort((a, c) => c.fl - a.fl);
         const p = $('.dv-panel');
@@ -298,18 +333,18 @@ export default function DemoMap() {
         const list = gs.length
           ? gs.map((g, i) => `<button class="unit g" type="button" data-i="${i}"><span>${BLOCKS[g.blk].name}</span><span>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</span><span class="p" style="color:${colOf(g)}">${lblOf(g)}</span></button>`).join('')
           : us.map((u, i) => `<button class="unit" type="button" data-i="${i}"><span>Kati ${u.fl}</span><span>${u.r} · ${u.m} m²</span><span class="p">${eur(u.p)}</span></button>`).join('');
-        p.innerHTML = `<button class="close" type="button" aria-label="Mbyll">✕</button>
+        p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
           <p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
           <span class="stat" style="background:${COL.sale}">${gs.length ? `${gs.length} shenja nga tabela` : `${LBL.sale} · ${us.length} banesa`}</span>
           ${streets ? `<p class="kick">Rrugët pranë anëve: ${streets}</p>` : ''}
           <p class="kick">Zgjidh ${gs.length ? 'shenjën: fasada e saj ndriçohet në objekt' : 'banesën: kati i saj ndriçohet në objekt'}.</p>
           <div class="units">${list}</div>
           <div class="det dv-det"><p class="kick">Asnjë banesë e zgjedhur.</p></div>`;
-        p.classList.add('open');
+        p.classList.remove('min', 'compact'); p.classList.add('open');
         p.querySelector('.close').onclick = closePanel;
+        p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
         p.querySelectorAll('.unit').forEach((btn) => { btn.onclick = () => (gs.length ? showGroup(gs[+btn.dataset.i], btn) : showUnit(us[+btn.dataset.i], btn)); });
-        map.easeTo({ center: MODEL_LNGLAT, zoom: Math.max(map.getZoom(), 17), pitch: PITCH, duration: reduce ? 0 : 900,
-          padding: wide() ? { right: 390, top: 0, bottom: 0, left: 0 } : { bottom: window.innerHeight * 0.45, top: 0, left: 0, right: 0 } });
+        fitObject();
       };
 
       map.on('load', () => {
@@ -429,6 +464,7 @@ export default function DemoMap() {
       const onKey = (ev) => { if (ev.key === 'Escape') closeSV(); };
       window.addEventListener('keydown', onKey);
       map.on('click', (e) => {
+        if (modelApi) { const mk = modelApi.pickMark(e.point); if (mk) { openMark(mk); return; } } // klikim mbi një shenjë ngjyrë: vetëm ajo pronë
         if (modelApi && modelApi.pick(e.point)) { openPanel(); return; } // klikim mbi modelin 3D të objektit pilot
         const fs = pickAt(e.point);
         const f = fs[0], lid = f && f.layer.id;

@@ -155,3 +155,28 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 
 /* Lista e shenjave nga tabela e fasadave */
 .unit.g{grid-template-columns:5.2em 1fr auto;font-size:14px}
+.det.one{border-top:0;padding-top:0}
+.more{margin-top:10px;width:100%}
+
+/* Paneli i banesës: i tejdukshëm dhe më i vogël, që të mos zërë gjysmën e ekranit */
+.dv-panel.box{background:var(--card);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@supports (background:color-mix(in srgb,red,blue)){.dv-panel.box{background:color-mix(in srgb,var(--card) 80%,transparent)}}
+.dv-panel.compact{bottom:auto;max-height:calc(100% - 90px)}
+.pmin{display:none}
+@media(max-width:600px){
+ .dv-panel,.dv-panel.compact{max-height:42vh;padding:12px 14px}
+ .dv-panel.compact{max-height:34vh}
+ .dv-panel h2{font-size:19px;margin:0 0 6px;padding-right:40px}
+ .dv-panel .kick{font-size:12px}
+ .dv-panel .stat{font-size:12px;margin-bottom:8px}
+ .dv-panel .close{width:36px;height:36px;right:6px;top:6px}
+ .det dl{font-size:13px;gap:2px 10px;margin-bottom:8px}
+ .det .big{font-size:22px;margin-bottom:4px}
+ .acts button,.more{padding:7px 10px;font-size:14px}
+ .units{margin:6px 0 8px}
+ .unit{padding:6px 10px;font-size:13px}
+ .pmin{display:block;position:absolute;left:50%;top:2px;width:56px;height:18px;margin-left:-28px;padding:0;border:0;background:transparent}
+ .pmin::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--mute);opacity:.55;margin:7px auto 0}
+ .dv-panel.min{max-height:none}
+ .dv-panel.min .det,.dv-panel.min .units,.dv-panel.min .more,.dv-panel.min .kick+.kick{display:none}
+}
