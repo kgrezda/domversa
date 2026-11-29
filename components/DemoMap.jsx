@@ -311,7 +311,7 @@ export default function DemoMap() {
         selected = true; selFloor = -1; hl = new Set(run); paint();
         const p = $('.dv-panel');
         p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
-          <div class="pbody"><p class="kick">Lakrishte · ${BLOCKS[g.blk].name} · ${LEVELS[g.lvl][0]}–${LEVELS[g.lvl][1]} m</p><h2>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</h2>
+          <div class="pbody"><p class="kick">${pilot.name} · ${BLOCKS[g.blk].name} · ${LEVELS[g.lvl][0]}–${LEVELS[g.lvl][1]} m</p><h2>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</h2>
           <span class="stat" style="background:${colOf(g)}">${lblOf(g)}</span>
           <div class="det dv-det one">${detailHtml(g, true)}</div>
           <button class="more" type="button">Shiko të gjithë objektin</button></div><div class="pfoot dv-foot"></div>`;
@@ -333,11 +333,15 @@ export default function DemoMap() {
         const list = gs.length
           ? gs.map((g, i) => `<button class="unit g" type="button" data-i="${i}"><span>${BLOCKS[g.blk].name}</span><span>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</span><span class="p" style="color:${colOf(g)}">${lblOf(g)}</span></button>`).join('')
           : us.map((u, i) => `<button class="unit" type="button" data-i="${i}"><span>Kati ${u.fl}</span><span>${u.r} · ${u.m} m²</span><span class="p">${eur(u.p)}</span></button>`).join('');
+        const cnt = { sale: 0, rent: 0, new: 0, stale: 0 };
+        gs.forEach((g) => { cnt[g.fr === 'stale' ? 'stale' : g.st] += 1; });
+        const counts = [cnt.sale && `${cnt.sale} në shitje`, cnt.rent && `${cnt.rent} me qira`, cnt.new && `${cnt.new} të reja`, cnt.stale && `${cnt.stale} po konfirmohen`].filter(Boolean).join(' · ');
         p.innerHTML = `<button class="pmin" type="button" aria-label="Zvogëlo ose zgjero"></button><button class="close" type="button" aria-label="Mbyll">✕</button>
           <div class="pbody"><p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
-          <span class="stat" style="background:${COL.sale}">${gs.length ? `${gs.length} shenja nga tabela` : `${LBL.sale} · ${us.length} banesa`}</span>
+          <span class="stat" style="background:${gs.length ? 'var(--brand)' : COL.sale}">${gs.length ? `${gs.length} listime` : `${LBL.sale} · ${us.length} banesa`}</span>
+          ${gs.length ? `<p class="kick">${counts}</p>` : ''}
           ${streets ? `<p class="kick">Rrugët pranë anëve: ${streets}</p>` : ''}
-          <p class="kick">Zgjidh ${gs.length ? 'shenjën: fasada e saj ndriçohet në objekt' : 'banesën: kati i saj ndriçohet në objekt'}.</p>
+          <p class="kick">Zgjidh ${gs.length ? 'një listim: fasada e tij ndriçohet në objekt' : 'banesën: kati i saj ndriçohet në objekt'}.</p>
           <div class="units">${list}</div>
           <div class="det dv-det"><p class="kick">Asnjë banesë e zgjedhur.</p></div></div><div class="pfoot dv-foot"></div>`;
         p.classList.remove('min', 'compact'); p.classList.add('open');
