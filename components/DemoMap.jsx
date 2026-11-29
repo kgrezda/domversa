@@ -111,7 +111,7 @@ export default function DemoMap() {
       // Kur një objekt është i zgjedhur (paneli hapur), ndërtesat e tjera bëhen të tejdukshme, jo të fshehura, që objekti i analizuar të dallohet.
       // Me X (ose kur hiqet zgjedhja) kthehen në normalitet. Shtresa e modelit 3D vihet përpara ndërtesave të tejdukshme, që kulla të duket përmes tyre
       // (ndryshe ndërtesat e tejdukshme që ndodhen para kullës do ta fshihnin); normalisht vizatohet e fundit, që hijet të bien edhe mbi ndërtesat e tjera.
-      const DIM = 0.28;
+      const DIM = 0.5;
       let dimmed = false;
       const applyDim = () => {
         if (!map.getLayer('bld-3d')) return;
