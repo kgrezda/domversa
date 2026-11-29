@@ -108,11 +108,24 @@ export default function DemoMap() {
         cells = cells.map((c) => ({ ...c, fr: freshness(c.conf) })).filter((c) => c.fr !== 'gone');
         if (!cancelled) applyMarks();
       };
+      // Kur një objekt është i zgjedhur (paneli hapur), ndërtesat e tjera bëhen të tejdukshme, jo të fshehura, që objekti i analizuar të dallohet.
+      // Me X (ose kur hiqet zgjedhja) kthehen në normalitet. Shtresa e modelit 3D vihet përpara ndërtesave të tejdukshme, që kulla të duket përmes tyre
+      // (ndryshe ndërtesat e tejdukshme që ndodhen para kullës do ta fshihnin); normalisht vizatohet e fundit, që hijet të bien edhe mbi ndërtesat e tjera.
+      const DIM = 0.28;
+      let dimmed = false;
+      const applyDim = () => {
+        if (!map.getLayer('bld-3d')) return;
+        map.setPaintProperty('bld-3d', 'fill-extrusion-opacity', selected ? DIM : (orthoOn ? 0.72 : 0.96));
+        if (dimmed === selected || !map.getLayer('objekti-3d')) return;
+        dimmed = selected;
+        try { if (selected) map.moveLayer('objekti-3d', 'bld-3d'); else map.moveLayer('objekti-3d'); } catch (e) { /* renditja e shtresave nuk ndryshoi */ }
+      };
       const paint = () => {
         applyMarks();
         if (!map.getLayer('pilot-floors')) return;
         map.setPaintProperty('pilot-floors', 'fill-extrusion-color', pilotColor());
         map.setPaintProperty('bld-3d', 'fill-extrusion-color', grayColor());
+        applyDim();
         map.setLayoutProperty('pilot-sel', 'visibility', selected ? 'visible' : 'none');
       };
 
@@ -144,7 +157,7 @@ export default function DemoMap() {
             if (cancelled) return;
             map.addLayer(api.layer);
             modelApi = api; modelState = 'ready'; pilot.found = true; pilot.placed = true;
-            applyMarks(); syncBuildings();
+            applyMarks(); syncBuildings(); applyDim();
             if (sunOn) sunUpdate();
           } catch (e) {
             console.warn('Modeli 3D nuk u ngarkua:', e); modelState = 'failed';
@@ -389,7 +402,7 @@ export default function DemoMap() {
         const ext = { 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true };
         map.addSource('lak-bld', { type: 'geojson', data: fc([]) });
         map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'lak-bld', minzoom: 13.5,
-          paint: { ...ext, 'fill-extrusion-color': grayColor(), 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'] } });
+          paint: { ...ext, 'fill-extrusion-opacity-transition': { duration: 350, delay: 0 }, 'fill-extrusion-color': grayColor(), 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'] } });
         map.addLayer({ id: 'pilot-sel', type: 'line', source: 'pilot-foot', layout: { visibility: 'none' }, paint: { 'line-color': '#ffb000', 'line-width': 3 } }, 'bld-3d');
         map.addLayer({ id: 'pilot-floors', type: 'fill-extrusion', source: 'pilot',
           paint: { ...ext, 'fill-extrusion-color': pilotColor(), 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'] } });
@@ -515,7 +528,7 @@ export default function DemoMap() {
         if (!map.getLayer('ortho')) return;
         orthoOn = on;
         map.setLayoutProperty('ortho', 'visibility', on ? 'visible' : 'none');
-        if (map.getLayer('bld-3d')) map.setPaintProperty('bld-3d', 'fill-extrusion-opacity', on ? 0.72 : 0.96);
+        applyDim();
         fm.querySelector('[data-o]').setAttribute('aria-checked', on);
         root.classList.toggle('ortho-on', on);
         filterLabel();
