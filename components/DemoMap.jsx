@@ -624,7 +624,7 @@ export default function DemoMap() {
             <span className="dv-cityname">Prishtinë</span><span className="zone dv-zone" /><span className="caret" aria-hidden="true">▾</span>
           </button>
         </div>
-        <button className="box back dv-back" type="button">← Qyteti</button>
+        <button className="box back dv-back" type="button" aria-label="Kthehu te qyteti" title="Kthehu te qyteti">←</button>
       </header>
       <section className="intro box">
         <h1>Prishtina, e ndarë në zona</h1>
