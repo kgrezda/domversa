@@ -6,7 +6,7 @@ import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zon
 import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
 import { createModelLayer, MODEL_PLACE, MODEL_SIZE } from '@/lib/modelLayer';
 import { SEASONS, currentSeason, sunAt, dayRange, hhmm, fromWhere } from '@/lib/sun';
-import { parseCsv, markBox, SIDES, SIDE_ORDER, BLOCKS, LEVELS, STATUS_LABEL } from '@/lib/facades';
+import { parseCsv, markBox, freshness, GRAY_DAYS, SIDES, SIDE_ORDER, BLOCKS, LEVELS, STATUS_LABEL } from '@/lib/facades';
 
 // Vendi real i kullës në hartë (qendra) dhe kontura e planit të saj. Përdoren për kunjën, kamerën
 // dhe për të mos vizatuar kutinë e OSM nën model.
@@ -30,6 +30,7 @@ const LAK = { type: 'Polygon', coordinates: [LAKRISHTE_RING] };
 // Çelësi i Google Maps Embed API (në Vercel: NEXT_PUBLIC_GOOGLE_MAPS_KEY). Pa çelës, Street View hapet në skedë të re.
 const GMAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
 // Tabela e fasadave (statuset). Në Vercel: NEXT_PUBLIC_BANESAT_URL = lidhja CSV e Google Sheet-it të publikuar; pa të, përdoret skedari në faqe.
+const STALE_COL = '#9aa0a6'; // shenjë e pakonfirmuar (më e vjetër se GRAY_DAYS)
 const BANESAT_URL = process.env.NEXT_PUBLIC_BANESAT_URL || '/data/fasadat.csv';
 
 export default function DemoMap() {
@@ -92,15 +93,20 @@ export default function DemoMap() {
         const step = (t) => { const p = Math.min(1, (t - t0) / 1400); setK(1 - Math.pow(1 - p, 3)); if (p < 1) anim = requestAnimationFrame(step); };
         anim = requestAnimationFrame(step);
       };
-      const gkey = (c) => c.blk + c.lvl + c.side + c.st;
+      const gkey = (c) => c.blk + c.lvl + c.side + c.st + c.fr;
+      const colOf = (c) => (c.fr === 'stale' ? STALE_COL : COL[c.st]);
+      const lblOf = (c) => (c.fr === 'stale' ? 'Po konfirmohet' : STATUS_LABEL[c.st]);
       // Shenjat ngjyrë mbi fasadat e modelit 3D, sipas tabelës dhe filtrit të statusit.
+      // Shenjat e pakonfirmuara (gri) shfaqen vetëm kur filtri "Pa listim" është i ndezur.
       const applyMarks = () => {
         if (!modelApi) return;
-        modelApi.setMarks(cells.filter((c) => shown.has(c.st)).map((c) => ({ ...markBox(c), color: hlKey && gkey(c) === hlKey ? '#ffb000' : COL[c.st] })));
+        modelApi.setMarks(cells.filter((c) => shown.has(c.fr === 'stale' ? 'none' : c.st)).map((c) => ({ ...markBox(c), color: hlKey && gkey(c) === hlKey ? '#ffb000' : colOf(c) })));
       };
       const loadFacades = async () => {
         const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return parseCsv(await r.text()); };
         try { cells = await get(BANESAT_URL); } catch (e) { try { cells = await get('/data/fasadat.csv'); } catch (e2) { cells = []; } }
+        // freskia: më e vjetër se GRAY_DAYS -> gri; më e vjetër se HIDE_DAYS -> nuk shfaqet fare
+        cells = cells.map((c) => ({ ...c, fr: freshness(c.conf) })).filter((c) => c.fr !== 'gone');
         if (!cancelled) applyMarks();
       };
       const paint = () => {
@@ -266,8 +272,8 @@ export default function DemoMap() {
         selected = true; hlKey = gkey(g); applyMarks();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
         const sd = SIDES[g.side], [y0, y1] = LEVELS[g.lvl], st = streetsBySide(), rr = st && st[g.side];
-        $('.dv-det').innerHTML = `<p class="big" style="color:${COL[g.st]}">${STATUS_LABEL[g.st]}</p>
-          <dl><dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd><dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')} (nga e majta, shikuar nga jashtë)</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}</dl>
+        $('.dv-det').innerHTML = `<p class="big" style="color:${colOf(g)}">${lblOf(g)}</p>
+          <dl><dt>Objekti</dt><dd>${BLOCKS[g.blk].name}</dd><dt>Kati</dt><dd>${lvLabel(g.lvl)} · ${y0}–${y1} m</dd><dt>Ana</dt><dd>${sd.name} (${sd.bearing}°)</dd><dt>Vendi</dt><dd>${g.slots.map((n) => 'V' + n).join(' + ')} (nga e majta, shikuar nga jashtë)</dd>${rr ? `<dt>Rruga</dt><dd>${rr}</dd>` : ''}<dt>Konfirmuar</dt><dd>${g.conf ? new Date(g.conf).toLocaleDateString('de-DE') : 'pa datë'}${g.fr === 'stale' ? ` · më shumë se ${GRAY_DAYS} ditë, shitësi duhet ta konfirmojë` : ''}</dd></dl>
           <div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div><p class="msg"></p>`;
         $('.dv-det [data-a=tour]').onclick = () => { $('.dv-det .msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
         $('.dv-det [data-a=contact]').onclick = () => { $('.dv-det .msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
@@ -284,7 +290,7 @@ export default function DemoMap() {
         const sts = streetsBySide();
         const streets = sts ? SIDE_ORDER.filter((id) => sts[id]).map((id) => `${SIDES[id].name}: ${sts[id]}`).join(' · ') : '';
         const list = gs.length
-          ? gs.map((g, i) => `<button class="unit g" type="button" data-i="${i}"><span>${BLOCKS[g.blk].name}</span><span>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</span><span class="p" style="color:${COL[g.st]}">${STATUS_LABEL[g.st]}</span></button>`).join('')
+          ? gs.map((g, i) => `<button class="unit g" type="button" data-i="${i}"><span>${BLOCKS[g.blk].name}</span><span>${lvLabel(g.lvl)} · ${SIDES[g.side].name}</span><span class="p" style="color:${colOf(g)}">${lblOf(g)}</span></button>`).join('')
           : us.map((u, i) => `<button class="unit" type="button" data-i="${i}"><span>Kati ${u.fl}</span><span>${u.r} · ${u.m} m²</span><span class="p">${eur(u.p)}</span></button>`).join('');
         p.innerHTML = `<button class="close" type="button" aria-label="Mbyll">✕</button>
           <p class="kick">Lakrishte${pilot.found ? (pilot.fl ? ` · ${pilot.fl} kate` : ' · objekt 3D') : ' · modeli 3D po përgatitet'}</p><h2>${pilot.name}</h2>
