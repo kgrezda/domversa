@@ -22,6 +22,7 @@ const MODEL_FOOT = (() => {
 const eur = (n) => n.toLocaleString('de-DE') + ' €';
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const H = 3.1; // lartësia e një kati, në metra
+const FLOOR_GAP = 0.3; // hapësira horizontale ndërmjet kateve në ndërtesat 3D (që të numërohen katet), në metra
 const PITCH = 45; // këndi i kyçur i pamjes (aksonometri); klienti mund ta rrotullojë hartën, por jo ta ngrejë/ulë
 const SV_ZOOM = 16; // Street View ofrohet vetëm kur klienti është afër rrugës (zmadhim ≥ 16); nga larg nuk del asgjë
 const START = { center: ll(1000, 300), zoom: 12.6, pitch: PITCH, bearing: 0 };
@@ -80,10 +81,8 @@ export default function DemoMap() {
         k = v;
         EXT.forEach((l) => {
           if (!map.getLayer(l)) return;
-          const top = l === 'bld-3d' ? ['coalesce', ['get', 'render_height'], 6] : ['get', 'top'];
-          const base = l === 'bld-3d' ? ['coalesce', ['get', 'render_min_height'], 0] : ['get', 'base'];
-          map.setPaintProperty(l, 'fill-extrusion-height', ['*', top, k]);
-          map.setPaintProperty(l, 'fill-extrusion-base', ['*', base, k]);
+          map.setPaintProperty(l, 'fill-extrusion-height', ['*', ['get', 'top'], k]);
+          map.setPaintProperty(l, 'fill-extrusion-base', ['*', ['get', 'base'], k]);
         });
       };
       const grow = () => {
@@ -156,6 +155,13 @@ export default function DemoMap() {
 
       // Vetëm ndërtesat brenda Lakrishtes ngrihen në 3D; jashtë saj harta mbetet e sheshtë (më e qartë dhe më e lehtë).
       const lakB = new Map();
+      // Çdo ndërtesë ndahet në kate (një vëllim për kat, me hapësirë të vogël ndërmjet), që të dallohet sa kate ka.
+      const floorsOf = (g, rh, rmin) => {
+        const h = rh != null ? rh : 6, m0 = rmin || 0, span = Math.max(h - m0, 0.5);
+        const n = Math.max(1, Math.round(span / H)), fh = span / n;
+        return Array.from({ length: n }, (_, i) => ({ type: 'Feature', geometry: g,
+          properties: { render_height: h, render_min_height: m0, fl: n, base: m0 + i * fh, top: m0 + (i + 1) * fh - (i < n - 1 ? FLOOR_GAP : 0) } }));
+      };
       const collectLak = () => {
         if (!vec || map.getZoom() < 13.5) return;
         const before = lakB.size;
@@ -166,9 +172,9 @@ export default function DemoMap() {
           let cx = 0, cy = 0; r.forEach((pt) => { cx += pt[0]; cy += pt[1]; }); cx /= r.length; cy /= r.length;
           if (!containsPoint(LAK, [cx, cy]) || containsPoint(g, MODEL_LNGLAT) || containsPoint(g, PILOT_LNGLAT) || containsPoint(MODEL_FOOT, [cx, cy])) return;
           const key = (f.id != null ? f.id : '') + ':' + r.length + ':' + r[0][0].toFixed(6) + ',' + r[0][1].toFixed(6);
-          if (!lakB.has(key)) lakB.set(key, { type: 'Feature', geometry: g, properties: { render_height: f.properties.render_height, render_min_height: f.properties.render_min_height } });
+          if (!lakB.has(key)) lakB.set(key, floorsOf(g, f.properties.render_height, f.properties.render_min_height));
         });
-        if (lakB.size !== before) map.getSource('lak-bld').setData(fc([...lakB.values()]));
+        if (lakB.size !== before) map.getSource('lak-bld').setData(fc([...lakB.values()].flat()));
       };
 
       const wide = () => window.innerWidth > 600;
@@ -339,7 +345,7 @@ export default function DemoMap() {
         const ext = { 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true };
         map.addSource('lak-bld', { type: 'geojson', data: fc([]) });
         map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'lak-bld', minzoom: 13.5,
-          paint: { ...ext, 'fill-extrusion-color': grayColor(), 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } });
+          paint: { ...ext, 'fill-extrusion-color': grayColor(), 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'] } });
         map.addLayer({ id: 'pilot-sel', type: 'line', source: 'pilot-foot', layout: { visibility: 'none' }, paint: { 'line-color': '#ffb000', 'line-width': 3 } }, 'bld-3d');
         map.addLayer({ id: 'pilot-floors', type: 'fill-extrusion', source: 'pilot',
           paint: { ...ext, 'fill-extrusion-color': pilotColor(), 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'] } });
@@ -427,7 +433,7 @@ export default function DemoMap() {
         const fs = pickAt(e.point);
         const f = fs[0], lid = f && f.layer.id;
         if (lid === 'pilot-floors') { openPanel(); return; }
-        if (lid === 'bld-3d') { closePanel(); toast('Ky objekt nuk ka ende banesa në listim.'); return; }
+        if (lid === 'bld-3d') { closePanel(); toast(`Ky objekt${f.properties && f.properties.fl ? ` (rreth ${f.properties.fl} kate)` : ''} nuk ka ende banesa në listim.`); return; }
         if (streetView(e)) return;
         if (!f) { closePanel(); return; }
         if (f.properties.n === 'Lakrishte') { if (entered) closePanel(); else enter(); }
