@@ -392,10 +392,6 @@ export default function DemoMap() {
           el.onclick = (ev) => { ev.stopPropagation(); z.on ? enter() : toast(`${z.n}: zona hapet së shpejti.`); };
           new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(ll(z.x, z.y)).addTo(map);
         });
-        // Etiketa e objektit pilot (shfaqet kur klienti afrohet).
-        const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = 'Objekti pilot · 4 banesa';
-        pin.onclick = (ev) => { ev.stopPropagation(); openPanel(); };
-        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat(MODEL_LNGLAT).addTo(map);
         loaded = true;
         // Kthimi nga Street View: harta rihapet aty ku ishte klienti.
         let back = null;
