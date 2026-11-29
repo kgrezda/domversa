@@ -158,14 +158,14 @@ export default function DemoMap() {
       // Ndërtesat e Lakrishtes i jepen shtresës 3D që të hedhin hije kur dielli real është i ndezur.
       const syncBuildings = () => {
         if (!modelApi) return;
-        modelApi.setBuildings([...lakB.entries()].map(([key, arr]) => ({ key, g: arr[0].geometry, h: arr[0].properties.render_height, m0: arr[0].properties.render_min_height })));
+        modelApi.setBuildings([...lakB.entries()].map(([key, arr]) => ({ key, g: arr[0].geometry, h: arr[0].properties.render_height, m0: arr[0].properties.render_min_height, known: arr[0].properties.known })));
       };
       // Çdo ndërtesë ndahet në kate (një vëllim për kat, me hapësirë të vogël ndërmjet), që të dallohet sa kate ka.
       const floorsOf = (g, rh, rmin) => {
         const h = rh != null ? rh : 6, m0 = rmin || 0, span = Math.max(h - m0, 0.5);
         const n = Math.max(1, Math.round(span / H)), fh = span / n;
         return Array.from({ length: n }, (_, i) => ({ type: 'Feature', geometry: g,
-          properties: { render_height: h, render_min_height: m0, fl: n, base: m0 + i * fh, top: m0 + (i + 1) * fh - (i < n - 1 ? FLOOR_GAP : 0) } }));
+          properties: { render_height: h, render_min_height: m0, known: rh != null, fl: n, base: m0 + i * fh, top: m0 + (i + 1) * fh - (i < n - 1 ? FLOOR_GAP : 0) } }));
       };
       const collectLak = () => {
         if (!vec || map.getZoom() < 13.5) return;
@@ -561,7 +561,9 @@ export default function DemoMap() {
         sunTime.textContent = hhmm(sunMin);
         sunRangeEl.value = sunMin;
         if (sunDot) { sunDot.setAttribute('cx', x); sunDot.setAttribute('cy', y); sunRay.setAttribute('x1', x); sunRay.setAttribute('x2', x); sunRay.setAttribute('y1', y); }
-        sunInfo.textContent = `Lindja ${hhmm(sunRange.rise)} · Perëndimi ${hhmm(sunRange.set)} · Lartësia ${Math.round(Math.max(0, p.alt))}° · ${fromWhere(p.az)}`;
+        const bs = modelApi && modelApi.buildingStats ? modelApi.buildingStats() : null;
+        sunInfo.textContent = `Lindja ${hhmm(sunRange.rise)} · Perëndimi ${hhmm(sunRange.set)} · Lartësia ${Math.round(Math.max(0, p.alt))}° · ${fromWhere(p.az)}`
+          + (bs ? ` · Hije nga ${bs.n} ndërtesa (${bs.known} me lartësi të njohur, më e larta ${Math.round(bs.maxH)} m)` : '');
         if (sunOn) {
           const alt = Math.max(p.alt, 0.5);
           if (modelApi) modelApi.setSun(p.az, alt);
