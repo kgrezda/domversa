@@ -208,14 +208,14 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .in-chips::-webkit-scrollbar{display:none}
 .in-chips button,.in-mode button{flex:none;white-space:nowrap;font-size:14px;color:#10131a;background:rgba(255,255,255,.94);border:1px solid #cfcac0;border-radius:999px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
 .in-mode button[aria-pressed=true]{background:#10131a;color:#fff;border-color:#10131a}
+.in-fade{position:absolute;inset:0;background:#f3f1ec;opacity:0;pointer-events:none;transition:opacity .18s;z-index:1}
+.in-tip{display:none;position:absolute;z-index:3;pointer-events:none;background:rgba(16,19,26,.85);color:#fff;font-size:13px;border-radius:8px;padding:4px 9px;white-space:nowrap}
 .in-title{position:absolute;left:12px;top:62px;margin:0;font-size:12px;line-height:1.3;color:#4a4943;background:rgba(255,255,255,.82);border-radius:8px;padding:3px 8px;z-index:2;pointer-events:none;max-width:calc(100% - 24px)}
 .in-mode{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
 .in-mm{display:none;position:absolute;right:10px;bottom:68px;width:140px;height:168px;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,.2);pointer-events:none;z-index:2}
 .dv-int[data-mode=fp] .in-mm{display:block}
 .in-hint{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);margin:0;background:rgba(16,19,26,.78);color:#fff;font-size:13px;line-height:1.35;border-radius:999px;padding:7px 14px;white-space:nowrap;pointer-events:none;z-index:2;animation:in-fade 9s forwards}
 @keyframes in-fade{0%,80%{opacity:1}100%{opacity:0}}
-.in-joy{display:none;position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(16,19,26,.35);pointer-events:none;z-index:3}
-.in-joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(16,19,26,.65)}
 @media(max-width:600px){
  .in-x{font-size:14px;padding:0 10px}
  .in-mm{top:100px;bottom:auto;width:104px;height:125px}
