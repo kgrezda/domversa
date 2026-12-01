@@ -216,6 +216,21 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .dv-int[data-mode=fp] .in-mm{display:block}
 .in-hint{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);margin:0;background:rgba(16,19,26,.78);color:#fff;font-size:13px;line-height:1.35;border-radius:999px;padding:7px 14px;white-space:nowrap;pointer-events:none;z-index:2;animation:in-fade 9s forwards}
 @keyframes in-fade{0%,80%{opacity:1}100%{opacity:0}}
+/* Produktet TRADE brenda banesës (provë) */
+.in-shop{position:absolute;left:10px;top:112px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(300px,calc(100% - 140px))}
+.in-shop-b{font-size:14px;color:#10131a;background:rgba(255,255,255,.94);border:1px solid #cfcac0;border-radius:999px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.in-shop-l{background:rgba(255,255,255,.97);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.22);padding:6px;display:flex;flex-direction:column;gap:6px}
+.in-shop-l[hidden],.in-sel[hidden]{display:none}
+.in-prod{display:grid;grid-template-columns:1fr;text-align:left;gap:1px;height:auto;padding:8px 10px;font-size:14px;color:#10131a;background:#f6f3ed;border:1px solid #e0dbd0;border-radius:10px}
+.in-prod b{font-weight:600}
+.in-prod span{font-size:12px;color:#5a584f}
+.in-prod i{font-style:normal;font-size:12px;color:#0b4f8a}
+.in-kred{margin:0;font-size:11px;line-height:1.35;color:#6a685e;padding:0 4px 2px}
+.in-shop-m{margin:0;font-size:12px;color:#10131a;background:rgba(255,255,255,.9);border-radius:8px;padding:3px 8px}
+.in-shop-m:empty{display:none}
+.in-sel{position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px);background:rgba(255,255,255,.96);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.25);padding:6px 8px}
+.in-sel-n{font-size:12px;color:#10131a;flex:1 1 100%;text-align:center}
+.in-sel button{font-size:14px;color:#10131a;background:#f6f3ed;border:1px solid #cfcac0;border-radius:999px}
 @media(max-width:600px){
  .in-x{font-size:14px;padding:0 10px}
  .in-mm{top:100px;bottom:auto;width:104px;height:125px}

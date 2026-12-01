@@ -244,6 +244,7 @@ export default function DemoMap() {
           interior = await openInterior($('.dv-int'), {
             url: t.url, texUrl: t.tex, alphaUrl: t.alpha,
             title: `${pilot.name} · ${t.name} · plan i përafërt (provë)`,
+            produktId: new URLSearchParams(window.location.search).get('produkt'), // link si ?produkt=sheen-chair
             onClose: () => { interior = null; msg.textContent = ''; },
           });
           msg.textContent = '';
