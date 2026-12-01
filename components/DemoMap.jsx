@@ -6,6 +6,7 @@ import { CITIES, ZONES, COL, TINT, LBL, PILOT, PILOT_LNGLAT, ll, rectAround, zon
 import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/lib/ortho';
 import { createModelLayer, MODEL_PLACE, MODEL_SIZE } from '@/lib/modelLayer';
 import { SEASONS, currentSeason, sunAt, dayRange, hhmm, fromWhere } from '@/lib/sun';
+import { interiorFor } from '@/lib/interiors';
 import { parseCsv, markBox, freshness, GRAY_DAYS, SIDES, SIDE_ORDER, BLOCKS, LEVELS, STATUS_LABEL } from '@/lib/facades';
 
 // Vendi real i kullës në hartë (qendra) dhe kontura e planit të saj. Përdoren për kunjën, kamerën
@@ -230,10 +231,29 @@ export default function DemoMap() {
       };
 
       // Butonat "Hyr brenda" dhe "Kontakto shitësin" janë të fiksuar poshtë panelit; pjesa tjetër rrëshqet.
-      const setFoot = () => {
+      // Brendësia 3D (nga plani 2D i banesës): ngarkohet vetëm kur klikohet "Hyr brenda".
+      let interior = null, opening = false;
+      const openTour = async (item, msg) => {
+        const t = interiorFor(item && item.lloji);
+        if (!t) { msg.textContent = 'Brendësia e këtij lloji banese ende nuk është shtuar.'; return; }
+        if (interior || opening) return;
+        opening = true; msg.textContent = 'Po hapet brendësia…';
+        try {
+          const { openInterior } = await import('@/lib/interiorViewer');
+          if (cancelled) return;
+          interior = await openInterior($('.dv-int'), {
+            url: t.url, texUrl: t.tex, alphaUrl: t.alpha,
+            title: `${pilot.name} · ${t.name} · plan i përafërt (provë)`,
+            onClose: () => { interior = null; msg.textContent = ''; },
+          });
+          msg.textContent = '';
+        } catch (e) { interior = null; msg.textContent = 'Brendësia nuk u hap (duhet WebGL në shfletues). Provo përsëri ose në Chrome/Safari.'; }
+        opening = false;
+      };
+      const setFoot = (item) => {
         const f = $('.dv-foot');
         f.innerHTML = '<p class="msg"></p><div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div>';
-        f.querySelector('[data-a=tour]').onclick = () => { f.querySelector('.msg').textContent = 'Këtu hapet turi Matterport ose 3DVista i banesës. Ende nuk është shtuar.'; };
+        f.querySelector('[data-a=tour]').onclick = () => openTour(item, f.querySelector('.msg'));
         f.querySelector('[data-a=contact]').onclick = () => { f.querySelector('.msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
       };
       const showUnit = (u, btn) => {
@@ -241,7 +261,7 @@ export default function DemoMap() {
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
         $('.dv-det').innerHTML = `<p class="big">${eur(u.p)}</p>
           <dl><dt>Kati</dt><dd>${u.fl}${pilot.fl ? ' nga ' + pilot.fl : ''}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>`;
-        setFoot();
+        setFoot(u);
       };
 
       // Rruga më e afërt me secilën anë të objektit (nga emrat e rrugëve të hartës bazë). Kthen null nëse harta s'i ka ngarkuar ende.
@@ -314,7 +334,7 @@ export default function DemoMap() {
       const showGroup = (g, btn) => {
         selected = true; hl = new Set(cells.filter((c) => gkey(c) === gkey(g))); applyMarks();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
-        $('.dv-det').innerHTML = detailHtml(g); setFoot();
+        $('.dv-det').innerHTML = detailHtml(g); setFoot(g);
         const cur = map.getBearing(), want = (SIDES[g.side].bearing + 180) % 360;
         map.easeTo({ bearing: cur + (((want - cur + 540) % 360) - 180), duration: reduce ? 0 : 900 });
       };
@@ -337,7 +357,7 @@ export default function DemoMap() {
         p.querySelector('.close').onclick = closePanel;
         p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
         p.querySelector('.more').onclick = openPanel;
-        setFoot();
+        setFoot(g);
         fitObject(g.side, true);
       };
       const openPanel = () => {
@@ -546,7 +566,7 @@ export default function DemoMap() {
       filterLabel();
       const onDocClick = (ev) => { if (!ev.target.closest('.dv-citymenu, .dv-filtermenu')) closeMenus(); };
       document.addEventListener('click', onDocClick);
-      cleanup = () => { document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); try { maplibregl.removeProtocol(ORTHO_PROTOCOL); } catch (e) { /* */ } };
+      cleanup = () => { if (interior) interior.close(); document.removeEventListener('click', onDocClick); window.removeEventListener('keydown', onKey); try { maplibregl.removeProtocol(ORTHO_PROTOCOL); } catch (e) { /* */ } };
       $('.dv-enter').onclick = enter;
       // ---------- Insolimi: dielli real gjatë ditës, katër stinët dhe hijet e kullës ----------
       const sunBtn = $('.dv-sunbtn'), sunBox = $('.dv-sun');
@@ -691,6 +711,7 @@ export default function DemoMap() {
         </div>
         <iframe title="Google Street View" src="about:blank" allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
+      <div className="dv-int" role="dialog" aria-label="Brendësia e banesës" />
       <div className="box dv-tip" />
       <div className="box dv-toast" role="status" />
       <div className="dv-fail"><p>Harta 3D nuk u hap në këtë shfletues (duhet WebGL). Provo në Chrome, Safari ose Firefox të përditësuar.</p></div>

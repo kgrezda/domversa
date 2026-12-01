@@ -195,3 +195,30 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 @supports (background:color-mix(in srgb,red,blue)){.brand.box{background:color-mix(in srgb,var(--card) 55%,transparent)}}
 .brand b{font-size:15.5px;opacity:.7}
 @media(max-width:600px){.brand b{font-size:14.5px}.brand{padding-left:10px}}
+
+/* Brendësia 3D e banesës (nga plani 2D): ecje në këmbë ose pamje nga lart */
+.dv-int{position:absolute;inset:0;z-index:9;display:none;background:#f3f1ec;overflow:hidden;color:#10131a}
+.dv-int.open{display:block}
+.in-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.in-cv:active{cursor:grabbing}
+.in-bar{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2;pointer-events:none}
+.in-bar>*{pointer-events:auto}
+.in-x{flex:none}
+.in-chips{display:flex;gap:6px;overflow-x:auto;padding:3px;scrollbar-width:none;min-width:0}
+.in-chips::-webkit-scrollbar{display:none}
+.in-chips button,.in-mode button{flex:none;white-space:nowrap;font-size:14px;color:#10131a;background:rgba(255,255,255,.94);border:1px solid #cfcac0;border-radius:999px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.in-mode button[aria-pressed=true]{background:#10131a;color:#fff;border-color:#10131a}
+.in-title{position:absolute;left:12px;top:62px;margin:0;font-size:12px;line-height:1.3;color:#4a4943;background:rgba(255,255,255,.82);border-radius:8px;padding:3px 8px;z-index:2;pointer-events:none;max-width:calc(100% - 24px)}
+.in-mode{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
+.in-mm{display:none;position:absolute;right:10px;bottom:68px;width:140px;height:168px;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,.2);pointer-events:none;z-index:2}
+.dv-int[data-mode=fp] .in-mm{display:block}
+.in-hint{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);margin:0;background:rgba(16,19,26,.78);color:#fff;font-size:13px;line-height:1.35;border-radius:999px;padding:7px 14px;white-space:nowrap;pointer-events:none;z-index:2;animation:in-fade 9s forwards}
+@keyframes in-fade{0%,80%{opacity:1}100%{opacity:0}}
+.in-joy{display:none;position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(16,19,26,.35);pointer-events:none;z-index:3}
+.in-joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(16,19,26,.65)}
+@media(max-width:600px){
+ .in-x{font-size:14px;padding:0 10px}
+ .in-mm{top:100px;bottom:auto;width:104px;height:125px}
+ .in-hint{white-space:normal;width:calc(100% - 28px);text-align:center;border-radius:14px;bottom:64px}
+ .in-mode button{padding:0 11px;font-size:13px}
+}
