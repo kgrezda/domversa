@@ -7,6 +7,7 @@ import { ORTHO_PROTOCOL, ORTHO_CREDIT, orthoBounds, makeOrthoLoader } from '@/li
 import { createModelLayer, MODEL_PLACE, MODEL_SIZE } from '@/lib/modelLayer';
 import { SEASONS, currentSeason, sunAt, dayRange, hhmm, fromWhere } from '@/lib/sun';
 import { interiorFor } from '@/lib/interiors';
+import { ngjarje } from '@/lib/stats';
 import { parseCsv, markBox, freshness, GRAY_DAYS, SIDES, SIDE_ORDER, BLOCKS, LEVELS, STATUS_LABEL } from '@/lib/facades';
 
 // Vendi real i kullës në hartë (qendra) dhe kontura e planit të saj. Përdoren për kunjën, kamerën
@@ -251,11 +252,17 @@ export default function DemoMap() {
         } catch (e) { interior = null; msg.textContent = 'Brendësia nuk u hap (duhet WebGL në shfletues). Provo përsëri ose në Chrome/Safari.'; }
         opening = false;
       };
+      // Emri i shkurtër i pronës për statistikat (p.sh. "Kulla A · K05 · Veri" ose "Kati 5 · 72 m²").
+      const emriProne = (item) => {
+        if (!item) return '';
+        if (item.blk !== undefined && BLOCKS[item.blk]) return `${BLOCKS[item.blk].name} · ${lvLabel(item.lvl)} · ${SIDES[item.side] ? SIDES[item.side].name : ''}`;
+        return `Kati ${item.fl} · ${item.m} m²`;
+      };
       const setFoot = (item) => {
         const f = $('.dv-foot');
         f.innerHTML = '<p class="msg"></p><div class="acts"><button class="primary" type="button" data-a="tour">Hyr brenda</button><button type="button" data-a="contact">Kontakto shitësin</button></div>';
-        f.querySelector('[data-a=tour]').onclick = () => openTour(item, f.querySelector('.msg'));
-        f.querySelector('[data-a=contact]').onclick = () => { f.querySelector('.msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
+        f.querySelector('[data-a=tour]').onclick = () => { ngjarje('Hyr brenda', { objekti: pilot.name, prona: emriProne(item) }); openTour(item, f.querySelector('.msg')); };
+        f.querySelector('[data-a=contact]').onclick = () => { ngjarje('Kontakto shitësin', { objekti: pilot.name, prona: emriProne(item) }); f.querySelector('.msg').textContent = 'Në këtë version nuk dërgohet asnjë mesazh. Më vonë kërkesa shkon direkt te shitësi.'; };
       };
       const showUnit = (u, btn) => {
         selected = true; selFloor = u.fl; paint();
@@ -263,6 +270,7 @@ export default function DemoMap() {
         $('.dv-det').innerHTML = `<p class="big">${eur(u.p)}</p>
           <dl><dt>Kati</dt><dd>${u.fl}${pilot.fl ? ' nga ' + pilot.fl : ''}</dd><dt>Struktura</dt><dd>${u.r}</dd><dt>Sipërfaqja</dt><dd>${u.m} m²</dd><dt>Orientimi</dt><dd>${u.o}</dd><dt>Për m²</dt><dd>${eur(Math.round(u.p / u.m))}</dd><dt>Statusi</dt><dd>Në shitje (çmim shembull)</dd></dl>`;
         setFoot(u);
+        ngjarje('Listimi u hap', { objekti: pilot.name, prona: emriProne(u) });
       };
 
       // Rruga më e afërt me secilën anë të objektit (nga emrat e rrugëve të hartës bazë). Kthen null nëse harta s'i ka ngarkuar ende.
@@ -336,6 +344,7 @@ export default function DemoMap() {
         selected = true; hl = new Set(cells.filter((c) => gkey(c) === gkey(g))); applyMarks();
         $('.dv-panel').querySelectorAll('.unit').forEach((x) => x.setAttribute('aria-current', x === btn));
         $('.dv-det').innerHTML = detailHtml(g); setFoot(g);
+        ngjarje('Listimi u hap', { objekti: pilot.name, prona: emriProne(g) });
         const cur = map.getBearing(), want = (SIDES[g.side].bearing + 180) % 360;
         map.easeTo({ bearing: cur + (((want - cur + 540) % 360) - 180), duration: reduce ? 0 : 900 });
       };
@@ -359,6 +368,7 @@ export default function DemoMap() {
         p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
         p.querySelector('.more').onclick = openPanel;
         setFoot(g);
+        ngjarje('Listimi u hap', { objekti: pilot.name, prona: emriProne(g) });
         fitObject(g.side, true);
       };
       const openPanel = () => {
@@ -387,6 +397,7 @@ export default function DemoMap() {
         p.querySelector('.close').onclick = closePanel;
         p.querySelector('.pmin').onclick = () => p.classList.toggle('min');
         p.querySelectorAll('.unit').forEach((btn) => { btn.onclick = () => (gs.length ? showGroup(gs[+btn.dataset.i], btn) : showUnit(us[+btn.dataset.i], btn)); });
+        ngjarje('Objekti u hap', { objekti: pilot.name });
         fitObject();
       };
 
